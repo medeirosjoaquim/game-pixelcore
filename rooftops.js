@@ -16,7 +16,7 @@ import { VW, VH, loadArt, dim, paint, tileX, sideScene } from './side-scene.js';
 
 const { W, H, G } = ROOFTOPS;
 const ART = await loadArt('rooftops', ['far', 'mid', 'facade_cap', 'facade_storey', 'facade_shop', 'quoin', 'roof', 'sidewalk',
-  'landing', 'ladder', 'plank', 'ledge', 'ac', 'awning', 'chimney', 'line', 'tower']);
+  'landing', 'ladder', 'plank', 'ledge', 'ac', 'awning', 'chimney', 'line', 'tower', 'stairhut']);
 dim(ART.mid, 0.92, [0.92, 0.97, 1.08]);                               // a touch of distance blue
 
 export const ROOFTOPS_STACK = layerStack({ planes: [{ name: 'town', z: 0.74 }, { name: 'city', z: 0.9 }], near: 0, sky: { parallax: 0.04 },
@@ -72,6 +72,9 @@ const stages = [
     // the water tower (its deck and rim are one-way shapes in the map; the picture stands behind the cats)
     const [tx, ty] = ROOFTOPS.tower;
     paint(pb, ART.tower, tx, ty, { z: back, occ: OCC_CAST, emis: (r, g, b) => (b > 200 && g > 190 && r > 150 && r < 230 ? 120 : 0) });   // the fish glint
+    // the way home: the stairwell hut, its open door's warm light and the lamp over it glowing
+    const [hx, hy] = ROOFTOPS.hut;
+    paint(pb, ART.stairhut, hx, hy - ART.stairhut.height + 3, { z: Z.SURFACE + 0.005, occ: OCC_CAST, emis: (r, g, b) => (r > 200 && g > 150 && b < 120 ? 200 : 0) });
     pb.computeNormals(0, 0, pb.w, pb.h, 2, 6);
   } },
 ];
@@ -90,10 +93,16 @@ const ENV = withUrlEnv(ROOFTOPS_STACK.apply(mergeEnv({
   litClamp: 1.15,
 }, KEY)));
 
-const S_BIRD = makeStyle({ z: 0.6, occ: 0, emis: 0 });
+const S_BIRD = makeStyle({ z: 0.6, occ: 0, emis: 0 }), S_MARK = makeStyle({ z: 0.3, occ: 0, emis: 160 });
+const ARROW = ['.#####.', '.#####.', '#######', '.#####.', '..###..', '...#...'];
 /** per frame: a few far birds wheeling over the gap */
-function noonLife(b, level, cam) {
+function noonLife(b, level, cam, r) {
   const t = level.t;
+  // the way home: a glowing arrow bobbing over the stairwell's open door (as over the yard's doors)
+  const [bx, by] = ROOFTOPS.door, bob = Math.round(Math.sin(t * 3) * 3), ay = by - 142 + bob;
+  b.style(S_MARK);
+  ARROW.forEach((row, y) => [...row].forEach((c, x) => c === '#' && b.rect(bx - 7 + x * 2, ay + y * 2, 2, 2, y > 3 ? 0xffb84d : 0xffd27a)));
+  r?.addLight?.({ x: bx, y: by - 30, color: [1, 0.82, 0.5], intensity: 0.6 + 0.15 * Math.sin(t * 2), radius: 70, kind: 'point', soft: true, gi: 0.3, name: 'door' });
   b.style(S_BIRD);
   for (let i = 0; i < 4; i++) {
     const x = Math.round(((i * 211 + t * (18 + i * 4)) % (VW + 80)) - 40), y = Math.round(cam.y + 30 + i * 30 + 5 * Math.sin(t * 0.9 + i));

@@ -12,7 +12,8 @@
 // The route zig-zags like a Micro Mages tower: up building A's fire escape (ladders), across the gap on a laundry
 // line, up building B's fire escape, then THE SHAFT between the two corner columns (wall-jump up it, or climb a
 // column's outer face), the scaffolding on A, A's roof, a jump to B's taller corner column and up onto B's roof,
-// and the water tower's ladders to the basket of fish on top. Fall, and you land on what's below — nothing is lost.
+// and THE WAY HOME: the stairwell hut's open green door on B's roof (a glowing arrow over it), ↑ / E. The water
+// tower beside it is a bonus climb (fish on its deck and its rim). Fall, and you land on what's below — nothing is lost.
 /** the autopilot's way up (route-pilot.js): ?demo=1, and the Node check that every step is reachable */
 const ROUTE = [
   ['go', 272], ['up'], ['go', 96], ['up'], ['go', 256], ['up'],                 // A's fire escape
@@ -20,7 +21,7 @@ const ROUTE = [
   ['go', 380], ['up'],                                                         // B's corner column, up its face
   ['go', 206], ['jump', -1], ['go', 150], ['jump', 0], ['go', 160], ['up'], ['go', 48], ['up'],   // the scaffolding
   ['go', 176], ['grab', 1], ['up'], ['go', 286], ['grab', 1], ['up'],          // up the chimney, B's column
-  ['go', 568], ['up', 1872 - 1616], ['go', 492],                                // up the water tower's ladder to its deck, the basket
+  ['go', 439],                                                                 // the stairwell door: home
 ];
 export const ROOFTOPS = (() => {
   const W = 640, H = 1920, CELL = 8, G = 1872;
@@ -65,9 +66,12 @@ export const ROOFTOPS = (() => {
   column('chimney', 200, 32, 1440, 1504);
   column('quoin', 344, 32, 1360, 1520);
   one('roof', 344, 1520, 296, 16);
-  // the water tower on B's roof (rooftops.js draws tower.png, 122 × 208, at TX, its deck — row 108 — on DECK): one long
-  // ladder in front of it from the roof past the deck (← / → steps off there) to the rim of the tank
-  const TX = 480;
+  // THE WAY HOME on B's roof: the stairwell hut (rooftops.js draws stairhut.png, 128 × 111, at HUT; its open door is
+  // the picture's x 43–91): stand in the doorway, ↑ / E
+  const HUT = 372;
+  // the water tower beside it, a BONUS climb (rooftops.js draws tower.png, 122 × 208, at TX, its deck — row 108 — on
+  // DECK): one long ladder in front of it from the roof past the deck (← / → steps off there) to the rim of the tank
+  const TX = 508;
   one('deck', TX, 1616, 122); ladder(TX + 80, 1520, 1616); ladder(TX + 80, 1616, 1696);
   one('tanktop', TX + 16, 1696, 88);
 
@@ -87,10 +91,10 @@ export const ROOFTOPS = (() => {
   /** fish: [x, h of what it floats over] → [x, y] */
   const fish = [
     [70, 64], [216, 64], [44, 210], [180, 140], [186, 330], [150, 380], [316, 440], [470, 496], [612, 690], [460, 740],
-    [320, 920], [396, 1000], [120, 1160], [60, 1340], [130, 1440], [420, 1520], [520, 1696],
+    [320, 920], [396, 1000], [120, 1160], [60, 1340], [130, 1440], [400, 1520], [528, 1616], [548, 1696],
   ].map(([x, h]) => [x, y(h) - 18]);
   /** pigeons strutting on the landings and the roofs */
-  const enemies = [[540, 496], [500, 744], [250, 1100], [440, 1520]].map(([x, h]) => ({ kind: 'pigeon', h: 24, x, y: y(h) }));
-  return { W, H, CELL, G, shapes, solid, fish, enemies, start: [60, G], exit: [478, y(1616) - 60, 44, 60], tower: [480, y(1616) - 108],
+  const enemies = [[540, 496], [500, 744], [250, 1100], [600, 1520]].map(([x, h]) => ({ kind: 'pigeon', h: 24, x, y: y(h) }));
+  return { W, H, CELL, G, shapes, solid, fish, enemies, start: [60, G], exit: [HUT + 44, y(1520) - 40, 46, 40], door: [HUT + 67, y(1520)], hut: [HUT, y(1520)], tower: [TX, y(1616) - 108],
     route: ROUTE };
 })();
