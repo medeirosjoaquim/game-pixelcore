@@ -6,6 +6,7 @@
 import { makeStyle, zToByte, OCC_CAST, Z } from './engine/pixelcore.js';
 import { ATLAS, CASS_IMG, MING_IMG } from './yard.js';
 import { createSideLevel, SIDE } from './side.js';
+import { routePilot } from './route-pilot.js';
 
 export const VW = 640, VH = 360;
 
@@ -93,6 +94,7 @@ function framesOf(sheet, a, moving) {
     case 'run': return [sheet[`walk_${sd}`], 14 * Math.max(0.6, Math.abs(a.vx ?? 150) / 150)];   // the stride quickens with the speed
     case 'jump': case 'fall': { const f = sheet[`jump_${sd}`]; return [a.state === 'jump' ? f.slice(1, 4) : f.slice(4, 7), 10]; }
     case 'climb': { const fr = sheet[a.climb < 0 ? 'climb_left' : 'climb_right']; return moving ? [fr, 8] : [fr.slice(0, 1), 1]; }
+    case 'ladder': { const fr = sheet[a.side < 0 ? 'climb_left' : 'climb_right']; return moving ? [fr, 9] : [fr.slice(0, 1), 1]; }   // paws on the rungs
     case 'sit': return [sheet.sit, 4];
     case 'sleep': return [sheet.sleep, 3];
     default: return [sheet[`idle_${sd}`], 4];
@@ -113,7 +115,7 @@ const enemyFrames = async (kind) => {
   };
   return (ENEMY_ART[kind] = { fw, fh, right: [0, 1, 2, 3].map((f) => runs(f, false)), left: [0, 1, 2, 3].map((f) => runs(f, true)) });
 };
-for (const k of ['hedgehog', 'rat', 'crab']) await enemyFrames(k).catch(() => null);
+for (const k of ['hedgehog', 'rat', 'crab', 'pigeon']) await enemyFrames(k).catch(() => null);
 export const drawRuns = (b, runs, x, y, k = 1) => { for (let i = 0; i < runs.length; i += 4) b.rect(x + runs[i] * k, y + runs[i + 1] * k, runs[i + 2] * k, k, runs[i + 3]); };
 
 /**
@@ -128,6 +130,7 @@ export function sideScene(app, data, L) {
   const level = createSideLevel(M, data?.sfx ?? {});
   const cam = { x: 0, y: H - VH, fx: 0, fy: H - VH };
   const demo = !!app.param('demo', false);
+  const route = M.route ? routePilot(level, M.route) : null;          // a scripted way through (the vertical level)
   const hud = { score: document.getElementById('score'), prompt: document.getElementById('prompt') };
   for (const id of ['title', 'win']) { const el = document.getElementById(id); if (el) el.hidden = true; }   // the yard's cards
   document.querySelectorAll('.door-tag').forEach((el) => (/** @type {HTMLElement} */ (el).hidden = true));   // and its door labels
@@ -158,7 +161,7 @@ export function sideScene(app, data, L) {
     enter() { app.setLayers(L.bake()); app.renderer.setEnvironment(L.env); showHud(); },
     update(/** @type {number} */ dt) {
       const I = app.input;
-      const inp = demo ? pilot() : { x: I.axisX(), up: I.down('up'), down: I.down('down'), jumpPressed: I.pressed('jump'), jumpHeld: I.down('jump'), run: I.down('run') };
+      const inp = demo ? (route ? route() : pilot()) : { x: I.axisX(), up: I.down('up'), down: I.down('down'), jumpPressed: I.pressed('jump'), jumpHeld: I.down('jump'), run: I.down('run') };
       const got = level.got, at = level.atExit;
       level.step(dt, inp);
       if (level.got !== got || level.atExit !== at) showHud();
@@ -167,7 +170,9 @@ export function sideScene(app, data, L) {
       // the camera: ahead of the cat the way it runs, eased, whole px, inside the level
       const h = level.hero, k = 1 - Math.exp(-dt * 5);
       cam.fx += (h.x + h.side * 60 - VW / 2 - cam.fx) * k;
-      cam.fy += (h.y - 40 - VH / 2 - cam.fy) * (1 - Math.exp(-dt * 3));
+      // up and down: a little more room above a cat climbing up (a ladder, a wall), where it is going
+      const lookUp = (h.ladder || h.climb) && h.vy < 0 ? 50 : 0;
+      cam.fy += (h.y - 40 - lookUp - VH / 2 - cam.fy) * (1 - Math.exp(-dt * 3));
       cam.fx = Math.max(0, Math.min(W - VW, cam.fx)); cam.fy = Math.max(0, Math.min(H - VH, cam.fy));
       cam.x = Math.round(cam.fx); cam.y = Math.round(cam.fy);
       if (level.shake > 0.5) { cam.x += Math.round((Math.random() - 0.5) * level.shake); cam.y += Math.round((Math.random() - 0.5) * level.shake); }
@@ -182,7 +187,9 @@ export function sideScene(app, data, L) {
         b.styleZ(S_CAT, zToByte(a === level.hero ? Z.HERO : Z.HERO + 0.01));
         // climbing: the frame's paws (x N-4, mirrored 3) touch the wall at the body's side; its lowest px 2 below the feet
         const N = SHEETS[name].climbSize;
-        const ox = a.state === 'climb' ? (a.climb > 0 ? 10 - (N - 4) : -10 - 3) : -PX, oy = a.state === 'climb' ? -(N - 3) + 2 : -PY;
+        // on a ladder: the same frames, paws on the rungs a little past the ladder's middle (the ladder is drawn behind)
+        const wallX = a.state === 'climb' ? 10 : 6, side = a.state === 'climb' ? a.climb : a.side, hang = a.state === 'climb' || a.state === 'ladder';
+        const ox = hang ? (side > 0 ? wallX - (N - 4) : -wallX - 3) : -PX, oy = hang ? -(N - 3) + 2 : -PY;
         if (a === level.hero && level.hero.hurtT > 0 && Math.floor(level.hero.hurtT * 12) % 2) continue;   // blinking: safe for a moment
         drawRuns(b, f, Math.round(a.x + ox), Math.round(a.y + oy));
       }

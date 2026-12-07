@@ -21,7 +21,8 @@
 //   ONE-WAY      cells marked 2 in the grid: jump up through them, land on top; ↓ + jump drops through
 //   LADDERS      cells marked 3 (4 = its top rung: a ladder you can also stand on, like a one-way). ↑ in front of a
 //                ladder (on the ground or in mid-air) grabs it, ↓ on its top climbs down onto it; on it ↑ / ↓ climb,
-//                no gravity, centred on it; at the top the cat steps off onto the top rung; jump hops off (← / → aim it)
+//                no gravity, centred on it; at the top the cat steps off onto the top rung; ← / → at a floor the ladder
+//                passes steps off onto it; jump hops off (← / → aim it)
 //   wall jump    jump while touching a wall in the air (or up to WALL_GRACE s after leaving it) kicks off it, as in
 //                Micro Mages (../rea/micromages/measure/PHYSICS.md) — no need to grab it first
 //   landings     a long fall at terminal speed lands HARD: a small bounce, dust, a screen shake (Micro Mages' hard
@@ -183,11 +184,15 @@ export function createSideLevel(L, sfx = {}) {
         hero.buffer = 0; hero.ladder = 0; hero.vy = -S.JUMP_V * 0.8; hero.vx = ix * S.RUN; hero.airTop = S.RUN; hero.holdT = 0;
         if (ix) hero.side = ix; setState('jump'); sfx.jump?.(); level.events.push('ladderjump');
       } else {
-        const vy = inp.up ? -S.LADDER_UP : inp.down ? S.LADDER_DOWN : 0;
+        // ← / → (and no ↑ / ↓) beside a floor the ladder passes (within 3 px): step off onto it
+        const floor = ix && !inp.up && !inp.down ? [0, -1, 1, -2, 2, -3, 3].find((d) => !boxHit(hero.x, hero.y + d) && standing(hero.x, hero.y + d)) : undefined;
+        if (floor !== undefined) { hero.y += floor; hero.ry = 0; hero.ladder = 0; hero.grounded = true; hero.vy = 0; hero.side = ix; setState('idle'); }
+        const vy = !hero.ladder ? 0 : inp.up ? -S.LADDER_UP : inp.down ? S.LADDER_DOWN : 0;
         hero.vy = vy; hero.vx = 0; if (ix) hero.side = ix;
         if (vy > 0) hero.dropT = Math.max(hero.dropT, 0.05);       // down through the top rung's one-way
-        const met = moveY(vy * dt);
-        if (vy > 0 && met > 0) { hero.ladder = 0; hero.grounded = true; setState('idle'); }          // reached the floor
+        const met = hero.ladder ? moveY(vy * dt) : 0;
+        if (!hero.ladder) { /* stepped off */ }
+        else if (vy > 0 && met > 0) { hero.ladder = 0; hero.grounded = true; setState('idle'); }          // reached the floor
         else if (vy < 0 && ladderAt(hero.x, hero.y - 1) === null) {                                  // past the top: step off
           hero.y = Math.ceil(hero.y / CELL) * CELL; hero.ry = 0; hero.ladder = 0; hero.vy = 0;
           hero.grounded = standing(hero.x, hero.y); setState('idle');

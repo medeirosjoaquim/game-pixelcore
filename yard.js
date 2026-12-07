@@ -31,8 +31,8 @@ async function pixels(url) {
   g.drawImage(img, 0, 0);
   return g.getImageData(0, 0, img.width, img.height);
 }
-const [KIT_IMG, CASS_IMG, MING_IMG, ARCH_IMG, DOOR2_IMG, DOOR3_IMG, KIT, ATLAS] = await Promise.all([
-  pixels('art/backyard.png'), pixels('art/cassandra.png'), pixels('art/mingau.png'), pixels('art/arch.png'), pixels('art/arch_alley.png'), pixels('art/arch_harbor.png'),
+const [KIT_IMG, CASS_IMG, MING_IMG, ARCH_IMG, DOOR2_IMG, DOOR3_IMG, DOOR4_IMG, KIT, ATLAS] = await Promise.all([
+  pixels('art/backyard.png'), pixels('art/cassandra.png'), pixels('art/mingau.png'), pixels('art/arch.png'), pixels('art/arch_alley.png'), pixels('art/arch_harbor.png'), pixels('art/arch_rooftops.png'),
   fetch('art/backyard.json').then((r) => r.json()), fetch('art/atlas.json').then((r) => r.json()),
 ]);
 export { CASS_IMG, MING_IMG, ATLAS, KIT, KIT_IMG };
@@ -85,12 +85,16 @@ const DOOR2_X = 72;
 /** the third door: a blue seaside gate with a lifebuoy (art/arch_harbor.png), to the harbour at sunset */
 export const GATE3 = { x: 874, y: 150, w: 32, level: 'harbor' };    // in the fence on the right, past the shed
 const DOOR3_X = 860;
+/** the fourth door: a brick arch with an iron gate (art/arch_rooftops.png), to the rooftops at noon */
+export const GATE4 = { x: 288, y: 150, w: 32, level: 'rooftops' }; // in the fence between the blossom tree and the cottage
+const DOOR4_X = 272;
 /** every way out of the yard, left to right along the back fence, each at the end of its own path (sim.js:
  *  sim.atGate is the level id of the one the hero stands in). n: the number on its marker; img: its door art */
 const DOOR_FOOT = FENCE_Y + 32 + 2;                                // the doors stand on the fence line (T = 32)
 export const GATES = [
   { ...GATE2, n: 2, name: 'beco', top: DOOR_FOOT - DOOR2_IMG.height },
   { ...GATE, n: 1, name: 'floresta', top: DOOR_FOOT - ARCH_IMG.height },
+  { ...GATE4, n: 4, name: 'telhados', top: DOOR_FOOT - DOOR4_IMG.height },
   { ...GATE3, n: 3, name: 'porto', top: DOOR_FOOT - DOOR3_IMG.height },
 ];
 /** the blossom tree's crown (petals fall from it) */
@@ -107,6 +111,7 @@ pathLine([[7, 1], [11, 1], [11, 0]]);
 pathLine([[9, 1], [9, 0]]);                                         // up to the archway gate (the forest)
 pathLine([[6, 1], [1, 1], [1, 0]]);                                 // left along the fence to the alley door
 pathLine([[11, 1], [13, 1], [13, 0]]);                              // right, past the shed, to the harbour gate
+pathLine([[4, 1], [4, 0]]);                                         // up to the rooftops door, beside the blossom tree
 
 const POND = ['..####..', '.######.', '########', '########', '.#######', '...####.'];
 const POND_X = 640, POND_Y = 312;
@@ -255,6 +260,7 @@ const stages = [
         if (x + T > ARCH_X && x < ARCH_X + 64) continue;                 // the archway stands here
         if (x + T > DOOR2_X + 4 && x < DOOR2_X + 52) continue;           // and the alley door
         if (x + T > DOOR3_X + 4 && x < DOOR3_X + 52) continue;           // and the harbour gate
+        if (x + T > DOOR4_X + 4 && x < DOOR4_X + 52) continue;           // and the rooftops door
         const n = i % 4 === 0 ? 'fence_post' : 'picket';
         stand(n, x, FENCE_Y + T, { z: standZ(FENCE_Y + T) + 0.01 });
       }
@@ -262,6 +268,7 @@ const stages = [
       blit(pb, ARCH_IMG, 0, 0, ARCH_IMG.width, ARCH_IMG.height, ARCH_X, FENCE_Y + T + 2 - ARCH_IMG.height, { z: standZ(FENCE_Y + T + 2), occ: OCC_CAST, foot: FENCE_Y + T + 2, obj: 999, kind: KIND.FLAT });
       blit(pb, DOOR2_IMG, 0, 0, DOOR2_IMG.width, DOOR2_IMG.height, DOOR2_X, FENCE_Y + T + 2 - DOOR2_IMG.height, { z: standZ(FENCE_Y + T + 2), occ: OCC_CAST, foot: FENCE_Y + T + 2, obj: 998, kind: KIND.FLAT });
       blit(pb, DOOR3_IMG, 0, 0, DOOR3_IMG.width, DOOR3_IMG.height, DOOR3_X, FENCE_Y + T + 2 - DOOR3_IMG.height, { z: standZ(FENCE_Y + T + 2), occ: OCC_CAST, foot: FENCE_Y + T + 2, obj: 997, kind: KIND.FLAT });
+      blit(pb, DOOR4_IMG, 0, 0, DOOR4_IMG.width, DOOR4_IMG.height, DOOR4_X, FENCE_Y + T + 2 - DOOR4_IMG.height, { z: standZ(FENCE_Y + T + 2), occ: OCC_CAST, foot: FENCE_Y + T + 2, obj: 996, kind: KIND.FLAT });
       prefab(pb, 'cottage', COTTAGE.x, COTTAGE.y);
       prefab(pb, 'potting_shed', SHED.x, SHED.y);
       stand('flower_box', COTTAGE.x + T, 222); stand('herb_pot', COTTAGE.x + 2 * T + 6, 220); stand('flower_box', COTTAGE.x + 5 * T, 222);

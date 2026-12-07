@@ -24,10 +24,12 @@ import { createWorld, Sfx, GOAL } from './sim.js';
 import { forestScene } from './forest.js';
 import { alleyScene } from './alley.js';
 import { harborScene } from './harbor.js';
+import { rooftopsScene } from './rooftops.js';
 import { createMusic } from './music.js';
 import { FOREST } from './forest-map.js';
 import { ALLEY } from './alley-map.js';
 import { HARBOR } from './harbor-map.js';
+import { ROOFTOPS } from './rooftops-map.js';
 import { GATE, GATES, MAPS, GROUND_ONLY, W, H, VW, VH, BAKED, STACK, standZ, GROUND_Z, blocked, CASS_IMG, MING_IMG, ATLAS, DOOR_X, BLOSSOM, CRESTS, SOLID, GW, CELL, TALL, LOW, PANES, HOUSES, WINDOW_LAMPS, paintSky } from './yard.js';
 
 // ---------- sprites as runs of rects
@@ -74,9 +76,9 @@ const BFLY = [
 // ---------- the game (sim.js), on this yard's collision grid
 const WORLD = createWorld({ W, H, VW, VH, CELL, GW, SOLID, TALL, LOW, DOOR_X, BLOSSOM, CRESTS, GATE, GATES, anims: Object.keys(ATLAS.animations) });
 /** what lives on between scenes: the cat you play, the yard's game, the fish brought home from the levels */
-const PERSIST = { picked: /** @type {string | null} */ (null), sim: /** @type {any} */ (null), forestFish: 0, alleyFish: 0, harborFish: 0 };
+const PERSIST = { picked: /** @type {string | null} */ (null), sim: /** @type {any} */ (null), forestFish: 0, alleyFish: 0, harborFish: 0, rooftopsFish: 0 };
 /** fish in each level (the door labels: best haul / this) */
-const LEVEL_FISH = { forest: FOREST.fish.length, alley: ALLEY.fish.length, harbor: HARBOR.fish.length };
+const LEVEL_FISH = { forest: FOREST.fish.length, alley: ALLEY.fish.length, harbor: HARBOR.fish.length, rooftops: ROOFTOPS.fish.length };
 const SFX = new Sfx();
 /** the soundtrack: Evergreen, NES arrangement (music/evergreen.mid) on 2A03-style voices, looping; starts on the first gesture */
 const MUSIC = createMusic(SFX, 'music/evergreen.mid', { volume: 0.3, voice: 'nes' });
@@ -234,7 +236,7 @@ const scene = (app, data) => {
     hud.prompt.hidden = true; hideDoorTags();
     app.switchTo(id, { hero: picked, sfx: SFX, onExit: (got) => { PERSIST[`${id}Fish`] = Math.max(PERSIST[`${id}Fish`] ?? 0, got); app.switchTo('main', { from: id }); } });
   };
-  const GATE_TEXT = { forest: '↑ / E  1 · floresta', alley: '↑ / E  2 · beco (noite)', harbor: '↑ / E  3 · porto (pôr do sol)' };
+  const GATE_TEXT = { forest: '↑ / E  1 · floresta', alley: '↑ / E  2 · beco (noite)', harbor: '↑ / E  3 · porto (pôr do sol)', rooftops: '↑ / E  4 · telhados (meio-dia)' };
   return {
     camera: { get x() { return sim.cam.x; }, get y() { return sim.cam.y; } },   // the sim's follow camera (sim is rebuilt on reset)
     enter() {
@@ -303,7 +305,7 @@ const scene = (app, data) => {
 
 // ---------- the doors to the levels: a numbered plate and a bobbing arrow over each (glowing, so they read at dusk
 // too), a warm light at its foot, and a label on the page with its name and the best haul brought home from it
-const DIGITS = { 1: ['.#.', '##.', '.#.', '.#.', '###'], 2: ['##.', '..#', '.#.', '#..', '###'], 3: ['##.', '..#', '.#.', '..#', '##.'] };
+const DIGITS = { 1: ['.#.', '##.', '.#.', '.#.', '###'], 2: ['##.', '..#', '.#.', '#..', '###'], 3: ['##.', '..#', '.#.', '..#', '##.'], 4: ['#.#', '#.#', '###', '..#', '..#'] };
 const ARROW = ['.#####.', '.#####.', '#######', '.#####.', '..###..', '...#...'];
 const S_MARK = makeStyle({ z: 0.3, occ: 0, emis: 150 });
 const DOOR_TAGS = GATES.map(() => {
@@ -343,9 +345,9 @@ function doorMarkers(b, r, sim, picked) {
 }
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('view'));
-const app = await createApp({ canvas, width: VW, height: VH, seed: 1, rendererOptions: { depth: STACK.depth, quality: 'med' }, scenes: { main: scene, forest: (app, data) => forestScene(app, data), alley: (app, data) => alleyScene(app, data), harbor: (app, data) => harborScene(app, data) },
-  // ?level=forest | alley | harbor: straight into it
-  initial: ['forest', 'alley', 'harbor'].includes(new URLSearchParams(location.search).get('level') ?? '') ? /** @type {string} */ (new URLSearchParams(location.search).get('level')) : 'main', input: INPUT });
+const app = await createApp({ canvas, width: VW, height: VH, seed: 1, rendererOptions: { depth: STACK.depth, quality: 'med' }, scenes: { main: scene, forest: (app, data) => forestScene(app, data), alley: (app, data) => alleyScene(app, data), harbor: (app, data) => harborScene(app, data), rooftops: (app, data) => rooftopsScene(app, data) },
+  // ?level=forest | alley | harbor | rooftops: straight into it
+  initial: ['forest', 'alley', 'harbor', 'rooftops'].includes(new URLSearchParams(location.search).get('level') ?? '') ? /** @type {string} */ (new URLSearchParams(location.search).get('level')) : 'main', input: INPUT });
 const px = /** @type {any} */ (globalThis).__px;
 if (px) px.lights = () => [];
 // PERFORMANCE: GI on 2 px cells ('med': ≈ ¼ of the GI cost, the same picture; rendererOptions above). The AUTO
