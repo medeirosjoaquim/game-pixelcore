@@ -41,6 +41,6 @@ export const HARBOR = (() => {
     [1663, 390], [1815, 370], [1945, 400], [2234, 360], [2470, 300], [2600, 300], [2760, 430],
   ];
   /** crabs scuttling along the piers */
-  const enemies = [{ kind: 'crab', h: 26, x: 500, y: G }, { kind: 'crab', h: 26, x: 1000, y: G }, { kind: 'crab', h: 26, x: 1700, y: G }, { kind: 'crab', h: 26, x: 2300, y: G }];
+  const enemies = [{ kind: 'crab', h: 22, x: 500, y: G }, { kind: 'crab', h: 22, x: 1000, y: G }, { kind: 'crab', h: 22, x: 1700, y: G }, { kind: 'crab', h: 22, x: 2300, y: G }];
   return { W, H, CELL, G, SEA, shapes, solid, fish, scenery, enemies, start: [80, G], exit: [2995, G - 60, 110, 80] };
 })();

@@ -80,11 +80,13 @@ const withClimb = (S, im) => {
   return S;
 };
 const SHEETS = { cassandra: withClimb(sheetOf(CASS_IMG), CLIMB.cassandra), mingau: withClimb(sheetOf(MING_IMG), CLIMB.mingau) };
-const FISH_RUNS = (() => {
-  const P = { o: 0xff9d5c, d: 0xe97b3f, w: 0xffffff, l: 0xffc39b }, out = [];
-  ['.....ddddd......', '...ddooooodd....', '..doolloooooood.', '.dollwwoooooood.', '.dollwwooooooddd', '.dolloooooooodd.', '..doolloooood...', '...ddoooooood...', '.....ddddd......']
-    .forEach((r, y) => { for (let x = 0; x < r.length;) { const c = P[r[x]]; if (c === undefined) { x++; continue; } let n = 1; while (r[x + n] === r[x]) n++; out.push(x, y, n, c); x += n; } });
-  return Int32Array.from(out);
+/** the collectible fish (art/fish/fish.png, tools/fish_art.py: drawn by fal after the cats' sheet): its runs at 1:1,
+ *  and its size. Drawn centred on (x, y - 9), bobbing. The yard (main.js) draws the same fish. */
+export const FISH_SPRITE = await (async () => {
+  const im = await pixels('art/fish/fish.png'), out = [], d = im.data;
+  const at = (x, y) => { const i = (y * im.width + x) * 4; return d[i + 3] < 128 ? -1 : (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; };
+  for (let y = 0; y < im.height; y++) for (let x = 0; x < im.width;) { const c = at(x, y); if (c < 0) { x++; continue; } let n = 1; while (x + n < im.width && at(x + n, y) === c) n++; out.push(x, y, n, c); x += n; }
+  return { runs: Int32Array.from(out), w: im.width, h: im.height };
 })();
 
 /** which frames a cat shows for a side.js pose */
@@ -100,7 +102,7 @@ function framesOf(sheet, a, moving) {
     default: return [sheet[`idle_${sd}`], 4];
   }
 }
-const S_CAT = makeStyle({ z: Z.HERO, occ: OCC_CAST, emis: 0 }), S_FISH = makeStyle({ z: Z.HERO + 0.02, occ: OCC_CAST, emis: 0 });
+const S_CAT = makeStyle({ z: Z.HERO, occ: OCC_CAST, emis: 0 }), S_FISH = makeStyle({ z: Z.HERO + 0.02, occ: OCC_CAST, emis: 45 });   // a faint glow: they read in the dark wood and alley
 const S_SPARK = makeStyle({ z: 0.32, occ: 0, emis: 120 }), S_DUST = makeStyle({ z: Z.HERO + 0.03, occ: 0, emis: 0 });
 /** the enemies' walk cycles (art/enemies/<kind>.png: 4 frames side by side, facing right, feet on the bottom row) */
 const ENEMY_ART = {};
@@ -179,7 +181,7 @@ export function sideScene(app, data, L) {
     },
     render(/** @type {any} */ r) {
       const b = r.batch;
-      for (const f of level.fish) if (!f.got) { b.styleZ(S_FISH, zToByte(Z.HERO + 0.02)); drawRuns(b, FISH_RUNS, f.x - 16, f.y - 18 - 2 * (Math.floor(f.t * 2.5) % 2), 2); }
+      for (const f of level.fish) if (!f.got) { b.styleZ(S_FISH, zToByte(Z.HERO + 0.02)); drawRuns(b, FISH_SPRITE.runs, f.x - (FISH_SPRITE.w >> 1), f.y - 9 - (FISH_SPRITE.h >> 1) - 2 * (Math.floor(f.t * 2.5) % 2)); }
       for (const [name, a] of [[buddyName, level.buddy], [heroName, level.hero]]) {
         const moving = a.vy !== undefined ? Math.abs(a.vy) >= 1 : a.y !== a.lastY; a.lastY = a.y;   // (the buddy has no vy)
         const [frames, fps] = framesOf(SHEETS[name], a, moving);

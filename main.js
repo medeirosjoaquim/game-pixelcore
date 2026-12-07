@@ -25,6 +25,7 @@ import { forestScene } from './forest.js';
 import { alleyScene } from './alley.js';
 import { harborScene } from './harbor.js';
 import { rooftopsScene } from './rooftops.js';
+import { FISH_SPRITE } from './side-scene.js';
 import { createMusic } from './music.js';
 import { FOREST } from './forest-map.js';
 import { ALLEY } from './alley-map.js';
@@ -61,12 +62,7 @@ const sheetOf = (img) => Object.fromEntries(Object.entries(ATLAS.animations).map
   [k, { ...a, frames: Array.from({ length: a.frames }, (_, f) => runsOf(img, f * FW, a.row * FH, FW, FH)) }]));
 const SHEETS = { cassandra: sheetOf(CASS_IMG), mingau: sheetOf(MING_IMG) };
 
-// the user's game's procedural fish and butterflies (game/src/main.js), same pixels and palette
-const FISH_PAL = { o: 0xff9d5c, d: 0xe97b3f, w: 0xffffff, k: 0x2d2a3e, l: 0xffc39b };
-const FISH = [
-  ['.....ddddd......', '...ddooooodd....', '..doolloooooood.', '.dollwwoooooood.', '.dollwwooooooddd', '.dolloooooooodd.', '..doolloooood...', '...ddoooooood...', '.....ddddd......'],
-  ['.....ddddd......', '...ddooooodd....', '..doolloooooood.', '.dollwwoooooood.', '.dollwwoooooodd.', '.dolloooooooddd.', '..doollooooodd..', '...ddoooooood...', '.....ddddd......'],
-].map((r) => runsOfText(r, FISH_PAL));
+// the user's game's procedural butterflies (game/src/main.js), same pixels and palette (the fish: art/fish/fish.png)
 const BFLY_PAL = { y: 0xffd166, o: 0xff9e5e, k: 0x3a2e2e };
 const BFLY = [
   ['yy....yy', 'yyy..yyy', 'yyyyyyyy', 'yyokkoyy', '.yokkoy.', '.y.kk.y.', '...kk...'],
@@ -284,7 +280,7 @@ const scene = (app, data) => {
       // fish, bobbing on the lawn
       for (const f of sim.fish) {
         b.styleZ(S_SOLID, zToByte(standZ(f.y)));
-        drawRuns2(b, FISH[Math.floor(f.t * 3) % 2], f.x - 16, f.y - 18 - 2 * (Math.floor(f.t * 2.5) % 2));
+        drawRuns(b, FISH_SPRITE.runs, f.x - (FISH_SPRITE.w >> 1), f.y - 9 - (FISH_SPRITE.h >> 1) - 2 * (Math.floor(f.t * 2.5) % 2));   // the levels' fish too
       }
       // the cats: the user's frames at their foot's depth, lifted by their jump
       for (const c of sim.cats) {

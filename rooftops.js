@@ -25,7 +25,7 @@ for (const L of ROOFTOPS_STACK.layers) L.finish = false;
 const SKY = 0x62b9e2;
 
 /** walk lines inside the pictures (rows from their top): what the cats' feet stand on */
-const TOP = { landing: 13, plank: 1, awning: 3, ac: 2, ledge: 13, line: 6, roof: 15, deck: 0, tanktop: 0 };
+const TOP = { landing: 16, plank: 1, awning: 3, ac: 1, ledge: 17, line: 6, roof: 20, deck: 0, tanktop: 0 };
 
 /** tile an image up a column [y0, y1) at x (alternate copies not mirrored: bricks don't mirror up and down) */
 const tileY = (pb, im, x, y0, y1, o) => { for (let y = y1 - im.height; y > y0 - im.height; y -= im.height) paint(pb, im, x, y, { ...o, clip: [x, y0, x + im.width, y1] }); };

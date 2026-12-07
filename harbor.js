@@ -96,7 +96,7 @@ const ENV = withUrlEnv(HARBOR_STACK.apply(mergeEnv({
 
 /** where the lanterns hang (the stalls', the shed's, the boat's): their lights */
 const LANTERNS = [];
-for (const [n, x] of HARBOR.scenery) if (n === 'shed') LANTERNS.push([x + 14, G - ART.shed.height + 44]);
+for (const [n, x] of HARBOR.scenery) if (n === 'shed') LANTERNS.push([x + 18, G - ART.shed.height + 56]);   // its lantern (the shed is 140 wide)
 for (const s of HARBOR.shapes) if (s.kind === 'awning') LANTERNS.push([s.x, s.y + 26]);
 const boat = HARBOR.shapes.find((s) => s.kind === 'boat');
 if (boat) LANTERNS.push([boat.x - 14 + 104, boat.y - 74 + 40]);

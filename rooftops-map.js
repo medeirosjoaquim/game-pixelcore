@@ -30,8 +30,9 @@ export const ROOFTOPS = (() => {
   const shapes = [];
   const add = (kind, x, h, w, t, o = {}) => shapes.push({ kind, x, y: y(h), w, h: Math.round(t / CELL) * CELL || t, ...o });
   const one = (kind, x, h, w, t = 8) => add(kind, x, h, w, t, { oneway: true });
-  /** a ladder from h0 (its foot) up to h1 (its top rung, level with what it leads to) */
-  const ladder = (x, h0, h1) => add('ladder', x, h1, 16, h1 - h0, { ladder: true });
+  /** a ladder from h0 (its foot) up to h1 (its top rung, level with what it leads to); 32 px wide (two thirds of a
+   *  cat), centred on x + 8 */
+  const ladder = (x, h0, h1) => add('ladder', x - 8, h1, 32, y(h0) - y(h1), { ladder: true });   // ends exactly at its foot
   /** a solid column from h0 up to h1 */
   const column = (kind, x, w, h0, h1) => add(kind, x, h1, w, h1 - h0);
 
@@ -43,15 +44,15 @@ export const ROOFTOPS = (() => {
   // 1. the street, the shop awnings, building A's fire escape (landings every 120 px, ladders between)
   one('awning', 24, 64, 96); one('awning', 160, 64, 96); one('awning', 376, 64, 96); one('awning', 520, 64, 96);
   one('landing', 80, 140, 200); ladder(264, 0, 140);
-  one('ac', 24, 210, 40);
+  one('ac', 20, 210, 52);
   one('landing', 80, 260, 200); ladder(88, 140, 260);
-  one('ledge', 160, 330, 52);
+  one('ledge', 154, 330, 64);
   one('landing', 80, 380, 200); ladder(248, 260, 380);
   // 2. across the gap on a laundry line, up building B's fire escape
   one('line', 232, 440, 168, 4);
   one('landing', 360, 496, 200);
   one('landing', 360, 620, 200); ladder(536, 496, 620);
-  one('ac', 592, 690, 40); one('ledge', 400, 690, 52);
+  one('ac', 584, 690, 52); one('ledge', 432, 690, 64);
   one('landing', 384, 740, 216); ladder(392, 620, 740);
   // 3. THE SHAFT: the two buildings' corner columns, 48 px apart — wall-jump up between them, or climb one's face
   column('quoin', 344, 32, 760, 1100);                // B's corner (its outer face rises from the top landing)
@@ -63,7 +64,7 @@ export const ROOFTOPS = (() => {
   one('plank', 24, 1340, 176); ladder(152, 1216, 1340);
   // 5. the rooftops: A's roof, its chimney; B's taller corner column (jump to it from A's roof, climb), B's roof
   one('roof', 0, 1440, 296, 16); ladder(40, 1340, 1440);
-  column('chimney', 200, 32, 1440, 1504);
+  column('chimney', 200, 40, 1440, 1520);
   column('quoin', 344, 32, 1360, 1520);
   one('roof', 344, 1520, 296, 16);
   // THE WAY HOME on B's roof: the stairwell hut (rooftops.js draws stairhut.png, 128 × 111, at HUT; its open door is
@@ -83,7 +84,7 @@ export const ROOFTOPS = (() => {
       for (let cx = Math.floor(s.x / CELL); cx < Math.ceil((s.x + s.w) / CELL); cx++) {
         if (cx < 0 || cy < 0 || cx >= GW || cy >= GH) continue;
         const i = cy * GW + cx;
-        if (s.ladder) { if (solid[i] !== 1) solid[i] = cy === r0 ? 4 : 3; }        // ladders over anything but solid
+        if (s.ladder) { if (solid[i] !== 1) solid[i] = cy === r0 ? 4 : 3; }        // over anything but solid (it stops at its foot)
         else if (s.oneway) { if (solid[i] === 0) solid[i] = 2; }
         else solid[i] = 1;
       }
