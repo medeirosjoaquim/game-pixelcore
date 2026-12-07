@@ -24,9 +24,9 @@ export function routePilot(level, route) {
         if (Math.abs(dx) < 3 && h.grounded) { if (Math.abs(h.vx) < 20) next(); break; }
         if (h.grounded && Math.abs(h.vx) < 1 && t > 0.3) { next(); break; }        // walked into a wall: as far as it goes
         inp.x = Math.abs(dx) < 3 ? 0 : Math.sign(dx); inp.run = s[2] === 'run';
-        // a pigeon in the way: jump on it (a stomp), as a player would
-        const foe = level.enemies.some((e) => e.alive && (e.x - h.x) * inp.x > 20 && (e.x - h.x) * inp.x < 56 && Math.abs(e.y - h.y) < 10);
-        if (foe && h.grounded) { inp.jumpPressed = true; inp.jumpHeld = true; }
+        // an enemy in the way: swat it, as a player would
+        const foe = level.enemies.some((e) => e.alive && (e.x - h.x) * inp.x > 10 && (e.x - h.x) * inp.x < 44 && Math.abs(e.y - h.y) < 10);
+        if (foe && h.grounded) inp.attackPressed = true;                         // swat it (side.js: the paw swipe)
         break;
       }
       case 'up':                                       // ['up', y]: stop at y (on a ladder: the next step's ← / → steps off)

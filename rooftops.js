@@ -55,9 +55,14 @@ const stages = [
     tileX(pb, ART.far, 0, pb.w, y, { z: 0.9 });
   } },
   { name: 'town', paint(ctx) {
-    // a band of rooftops part way up (seen across the gap and past the buildings' sides), and the same band lower down
+    // the distant blocks: their rooftops (mid.png) at one height, and their storeys (the band's lower rows: facades,
+    // windows, fire escapes) repeated all the way down to the street — tall buildings standing on the ground, never a
+    // band floating in the sky. Climb past their roofs and there is only sky behind.
     const pb = ctx.layers.town; if (!pb) return;
-    for (const wy of [G - 40, G - 900]) tileX(pb, ART.mid, -200, pb.w, Math.round(ctx.toLayerY('town', wy)) - ART.mid.height, { z: 0.74 });
+    const top = Math.round(ctx.toLayerY('town', G - 1250)) - ART.mid.height;
+    tileX(pb, ART.mid, -200, pb.w, top, { z: 0.74 });
+    const k = Math.round(ART.mid.height * 0.55), body = new ImageData(ART.mid.data.slice(ART.mid.width * 4 * k), ART.mid.width, ART.mid.height - k);
+    for (let y = top + ART.mid.height; y < pb.h; y += body.height) tileX(pb, body, -200, pb.w, y, { z: 0.74 });
   } },
   { name: 'play', paint(ctx) {
     const pb = ctx.layers.surface;
@@ -112,16 +117,10 @@ const ENV = withUrlEnv(ROOFTOPS_STACK.apply(mergeEnv({
   litClamp: 1.15,
 }, KEY)));
 
-const S_BIRD = makeStyle({ z: 0.6, occ: 0, emis: 0 }), S_MARK = makeStyle({ z: 0.3, occ: 0, emis: 160 });
-const ARROW = ['.#####.', '.#####.', '#######', '.#####.', '..###..', '...#...'];
+const S_BIRD = makeStyle({ z: 0.6, occ: 0, emis: 0 });
 /** per frame: a few far birds wheeling over the gap */
 function noonLife(b, level, cam, r) {
   const t = level.t;
-  // the way home: a glowing arrow bobbing over the stairwell's open door (as over the yard's doors)
-  const [bx, by] = ROOFTOPS.door, bob = Math.round(Math.sin(t * 3) * 3), ay = by - 142 + bob;
-  b.style(S_MARK);
-  ARROW.forEach((row, y) => [...row].forEach((c, x) => c === '#' && b.rect(bx - 7 + x * 2, ay + y * 2, 2, 2, y > 3 ? 0xffb84d : 0xffd27a)));
-  r?.addLight?.({ x: bx, y: by - 30, color: [1, 0.82, 0.5], intensity: 0.6 + 0.15 * Math.sin(t * 2), radius: 70, kind: 'point', soft: true, gi: 0.3, name: 'door' });
   b.style(S_BIRD);
   for (let i = 0; i < 4; i++) {
     const x = Math.round(((i * 211 + t * (18 + i * 4)) % (VW + 80)) - 40), y = Math.round(cam.y + 30 + i * 30 + 5 * Math.sin(t * 0.9 + i));
@@ -134,4 +133,5 @@ function noonLife(b, level, cam, r) {
  * The rooftops scene. data: { hero: 'cassandra' | 'mingau', sfx, onExit(got) }.
  * @param {any} app @param {any} data
  */
-export const rooftopsScene = (app, data) => sideScene(app, data, { id: 'rooftops', map: ROOFTOPS, bake, env: ENV, exitText: '↑ / E  peixes no topo da cidade! voltar para casa', extra: noonLife });
+export const rooftopsScene = (app, data) => sideScene(app, data, { id: 'rooftops', map: ROOFTOPS, bake, env: ENV, exitText: '↑ / E  peixes no topo da cidade! voltar para casa',
+  goal: [ROOFTOPS.door[0], ROOFTOPS.hut[1] - ART.stairhut.height + 3], extra: noonLife });

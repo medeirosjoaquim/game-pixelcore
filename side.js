@@ -27,6 +27,8 @@
 //                Micro Mages (../rea/micromages/measure/PHYSICS.md) — no need to grab it first
 //   landings     a long fall at terminal speed lands HARD: a small bounce, dust, a screen shake (Micro Mages' hard
 //                landing); every landing and take-off puffs dust; a ceiling bump starts the fall at once
+//   ATTACK       a paw swipe (attackPressed): wind-up, strike, recover (ATTACK_T s); an enemy in reach in front is
+//                swatted (it tumbles away). On the ground or in the air.
 //   ENEMIES      L.enemies [{ kind, x, y }]: they patrol, turn at walls and edges; land on one = STOMP (it is squashed,
 //                the cat bounces — hold jump to bounce higher); touch one from the side = knocked back, a fish lost
 //                (it goes back to where it was found), a moment of blinking safety. No dying: it is a cat game.
@@ -42,8 +44,10 @@ export const SIDE = {
   MIN_CLIMB_HEIGHT: 64,             // exposed vertical face in px; low obstacles are hops
   CLIMB_UP: 80, CLIMB_DOWN: 120, LADDER_UP: 95, LADDER_DOWN: 150, WALL_JUMP_X: 190, WALL_JUMP_LOCK: 0.16, WALL_GRACE: 0.06,
   HARD_FALL: 0.32, HARD_BOUNCE: 150, CEIL_BUMP: 40, DROP: 0.22,
-  STOMP_V: 300, ENEMY_RUN: 34, HURT_KICK_X: 170, HURT_KICK_Y: 220, HURT_SAFE: 1.3,
+  STOMP_V: 300, ENEMY_RUN: 34, ENEMY_RANGE: 90, HURT_KICK_X: 170, HURT_KICK_Y: 220, HURT_SAFE: 1.3,
+  ATTACK_T: 0.3, ATTACK_ON: 0.07, ATTACK_OFF: 0.2, ATTACK_REACH: 34, ATTACK_CD: 0.12,   // the paw swipe (s, px)
   BUDDY_LAG: 30,                    // ticks the buddy trails the hero
+  BUDDY_GAP: 40, BUDDY_HISTORY: 600, // px it keeps from the hero (a cat is ~48 wide); ticks of trail kept to step back along
 };
 
 /**
@@ -88,19 +92,19 @@ export function createSideLevel(L, sfx = {}) {
     x: L.start[0], y: L.start[1], rx: 0, ry: 0, vx: 0, vy: 0, side: 1,
     state: 'idle', grounded: true, climb: 0,                      // climb: the wall's side (-1 left, +1 right), 0 = not
     coyote: 0, buffer: 0, holdT: 0, lock: 0, idleT: 0, poseT: 0, safe: [L.start[0], L.start[1]],
-    ladder: 0, dropT: 0, wallT: 0, wallSide: 0, fallT: 0, hurtT: 0, runT: 0, skid: false, airTop: S.RUN,
+    ladder: 0, atkT: 0, atkCd: 0, dropT: 0, wallT: 0, wallSide: 0, fallT: 0, hurtT: 0, runT: 0, skid: false, airTop: S.RUN,
   };
   const level = {
     hero, fish: L.fish.map(([x, y], i) => ({ x, y, t: (i * 0.37) % 2, got: false })),
     got: 0, done: false, t: 0,
     /** the buddy: the hero's pose some ticks ago */
-    buddy: { x: hero.x, y: hero.y, state: 'idle', side: 1, climb: 0, poseT: 0 },
+    buddy: { x: hero.x - S.BUDDY_GAP, y: hero.y, state: 'idle', side: 1, climb: 0, poseT: 0 },   // starts a gap behind (both seen)
     trail: /** @type {any[]} */ ([]),
     sparks: /** @type {{ x: number, y: number, vx: number, vy: number, t: number }[]} */ ([]),
     dust: /** @type {{ x: number, y: number, vx: number, vy: number, t: number, life: number }[]} */ ([]),
     shake: 0, events: /** @type {string[]} */ ([]),
-    enemies: (L.enemies ?? []).map((e, i) => ({ kind: e.kind, x: e.x, y: e.y, h: e.h ?? 18, dir: i % 2 ? 1 : -1, alive: true, t: 0, deadT: 0 })),
-    falls: 0, stomps: 0, hurts: 0,
+    enemies: (L.enemies ?? []).map((e, i) => ({ kind: e.kind, x: e.x, y: e.y, h: e.h ?? 18, x0: e.x, range: e.range ?? S.ENEMY_RANGE, dir: i % 2 ? 1 : -1, alive: true, t: 0, deadT: 0 })),
+    falls: 0, stomps: 0, hurts: 0, swipes: 0,
   };
   /** a puff of n dust motes at the feet */
   const puff = (x, y, n, spread = 1) => { for (let k = 0; k < n; k++) { const a = (k / Math.max(1, n - 1) - 0.5) * Math.PI * 0.9; level.dust.push({ x: x + (k - n / 2) * 2, y: y - 1, vx: Math.sin(a) * 60 * spread, vy: -15 - Math.random() * 25, t: 0, life: 0.35 + Math.random() * 0.2 }); } };
@@ -286,6 +290,28 @@ export function createSideLevel(L, sfx = {}) {
         if (standing(hero.x - hw, hero.y) && standing(hero.x + hw, hero.y)) hero.safe = [hero.x, hero.y];   // both feet on ground: safe
       } else setState(hero.vy < 0 ? 'jump' : 'fall');
     }
+    // ---- ATTACK: a paw swipe (on the ground or in the air; not on a wall or a ladder). Wind-up, a strike window
+    // (ATTACK_ON–ATTACK_OFF s) that knocks out an enemy within ATTACK_REACH px in front, recovery. Movement goes on
+    // (a swipe on the run keeps the run); the pose shows it.
+    hero.atkCd = Math.max(0, hero.atkCd - dt);
+    if (inp.attackPressed && !hero.atkT && !hero.atkCd && !hero.climb && !hero.ladder) { hero.atkT = 1e-6; level.events.push('swipe'); sfx.swipe?.(); }
+    if (hero.atkT) {
+      hero.atkT += dt;
+      if (hero.atkT >= S.ATTACK_T) { hero.atkT = 0; hero.atkCd = S.ATTACK_CD; }
+      else {
+        if (hero.grounded) hero.vx *= Math.pow(0.08, dt);                   // a planted swipe: it slows the cat down
+        setState('attack');
+        if (hero.atkT >= S.ATTACK_ON && hero.atkT <= S.ATTACK_OFF) {
+          const x0 = hero.side > 0 ? hero.x : hero.x - S.ATTACK_REACH - hw, x1 = x0 + S.ATTACK_REACH + hw;
+          for (const e of level.enemies) {
+            if (!e.alive || e.x + 10 < x0 || e.x - 10 > x1 || e.y < hero.y - S.BODY_H - 6 || e.y - e.h > hero.y + 4) continue;
+            e.alive = false; e.deadT = 0; e.fly = { vx: hero.side * 140, vy: -230 }; level.swipes++;   // swatted: it tumbles off
+            sfx.collect?.(); level.events.push('swat'); level.shake = 2;
+            for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; level.sparks.push({ x: e.x, y: e.y - e.h / 2, vx: Math.cos(a) * 90 + hero.side * 40, vy: Math.sin(a) * 60 - 20, t: 0 }); }
+          }
+        }
+      }
+    }
     // ---- rest: sit, then sleep
     if (hero.state === 'idle' || hero.state === 'sit' || hero.state === 'sleep') {
       hero.idleT += dt;
@@ -304,10 +330,12 @@ export function createSideLevel(L, sfx = {}) {
     // ---- enemies: patrol, turn at walls and edges; stomp them, or be knocked back by them
     for (const e of level.enemies) {
       e.t += dt;
-      if (!e.alive) { e.deadT += dt; continue; }
+      if (!e.alive) { e.deadT += dt; if (e.fly) { e.x += e.fly.vx * dt; e.y += e.fly.vy * dt; e.fly.vy += 700 * dt; } continue; }
       const nx = e.x + e.dir * S.ENEMY_RUN * dt, ahead = nx + e.dir * 12;
       const cell = (x, y) => (x < 0 || x >= W || y < 0 || y >= H ? 1 : solid[Math.floor(y / CELL) * GW + Math.floor(x / CELL)]);
-      if (cell(ahead, e.y - 6) === 1 || !cell(ahead, e.y + 2)) e.dir = -e.dir; else e.x = nx;
+      // turn at a wall, an edge, or the end of its beat (ENEMY_RANGE either side of where it started: so it keeps off
+      // the ledges a cat lands on)
+      if (cell(ahead, e.y - 6) === 1 || !cell(ahead, e.y + 2) || Math.abs(nx - e.x0) > e.range) e.dir = -e.dir; else e.x = nx;
       const dx = hero.x - e.x, top = e.y - e.h;
       if (Math.abs(dx) < 10 + 12 && hero.y > top && hero.y - S.BODY_H < e.y) {
         if (hero.vy > 40 && hero.y - top < 12) {                            // STOMP: from above
@@ -328,15 +356,26 @@ export function createSideLevel(L, sfx = {}) {
     // ---- the way home
     const [ex, ey, ew, eh] = L.exit;
     level.atExit = hero.x > ex && hero.x < ex + ew && hero.y > ey && hero.y <= ey + eh && hero.grounded;
-    // ---- the buddy retraces the hero
-    level.trail.push({ x: hero.x, y: hero.y, state: hero.state, side: hero.side, climb: hero.climb, ladder: hero.ladder });
-    if (level.trail.length > S.BUDDY_LAG) {
-      const p = level.trail.shift();
-      const b = level.buddy;
-      if (p.state !== b.state) b.poseT = 0;
-      Object.assign(b, p);
-      // the buddy stays put while the hero rests (it sits beside it instead of standing on it)
-      if ((hero.state === 'sit' || hero.state === 'sleep') && Math.abs(b.x - hero.x) < 26) b.x = hero.x - hero.side * 26;
+    // ---- the buddy retraces the hero: the pose BUDDY_LAG ticks ago — but never closer than BUDDY_GAP px (the two cats
+    // are always both seen, never one drawn over the other). Too close (the hero stopped, turned back, waits at a
+    // wall)? It takes an older pose from the trail instead: one at least BUDDY_GAP away, on something (the ground, a
+    // wall, a ladder: never frozen in mid-air). Every place it stands is one the hero stood on, so it never floats
+    // or sinks into a wall; turned back on, it backs away along the path.
+    level.trail.push({ x: hero.x, y: hero.y, state: hero.state, side: hero.side, climb: hero.climb, ladder: hero.ladder,
+      on: hero.grounded || !!hero.climb || !!hero.ladder });
+    if (level.trail.length > S.BUDDY_HISTORY) level.trail.shift();
+    const T = level.trail, b = level.buddy;
+    if (T.length > S.BUDDY_LAG) {
+      const far = (p) => Math.hypot(p.x - hero.x, (p.y - hero.y) * 0.8) >= S.BUDDY_GAP;
+      let i = T.length - 1 - S.BUDDY_LAG;
+      if (!far(T[i])) { let k = i; while (k > 0 && !(far(T[k]) && T[k].on)) k--; i = k; }
+      const p = T[i], moved = Math.abs(p.x - b.x) + Math.abs(p.y - b.y) > 0.5, dx = p.x - b.x;
+      // standing still: idle (or sitting / asleep with the hero), on a wall or a ladder: that pose, still
+      const state = moved ? p.state : p.climb || p.ladder ? p.state : hero.state === 'sit' || hero.state === 'sleep' ? hero.state : p.on ? 'idle' : p.state;
+      if (state !== b.state) b.poseT = 0;
+      Object.assign(b, p, { state });
+      if (moved && Math.abs(dx) > 0.5 && !p.climb && !p.ladder) b.side = Math.sign(dx);   // backing away: it faces where it goes
+      if (!moved && !p.climb && !p.ladder) b.side = Math.sign(hero.x - b.x) || b.side;      // waiting: it looks at the hero
     }
   };
   return level;

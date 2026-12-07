@@ -198,13 +198,13 @@ const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const hud = { score: $('score'), title: $('title'), win: $('win'), mute: $('mute'), prompt: $('prompt') };
 
 const INPUT = {
-  actions: [...BASE_ACTIONS, 'jump', 'run', 'mute', 'pick1', 'pick2', 'again', 'interact'],
+  actions: [...BASE_ACTIONS, 'jump', 'run', 'attack', 'mute', 'pick1', 'pick2', 'again', 'interact'],
   keys: {
     ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'], ArrowUp: ['up'], KeyW: ['up'], ArrowDown: ['down'], KeyS: ['down'],
     Space: ['jump', 'confirm'], KeyZ: ['jump'], KeyM: ['mute'], Digit1: ['pick1'], Digit2: ['pick2'], Numpad1: ['pick1'], Numpad2: ['pick2'],
-    KeyR: ['again'], Enter: ['confirm'], KeyE: ['interact'], ShiftLeft: ['run'], ShiftRight: ['run'], KeyX: ['run'],
+    KeyR: ['again'], Enter: ['confirm'], KeyE: ['interact'], ShiftLeft: ['run'], ShiftRight: ['run'], KeyX: ['run'], KeyC: ['attack'], KeyF: ['attack'],
   },
-  padButtons: { 12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'], 0: ['jump', 'confirm'], 2: ['run'], 9: ['again'] },
+  padButtons: { 12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'], 0: ['jump', 'confirm'], 2: ['run'], 1: ['attack'], 9: ['again'] },
 };
 
 /** @param {any} app */

@@ -79,7 +79,23 @@ const withClimb = (S, im) => {
   S.climbSize = im.height;
   return S;
 };
-const SHEETS = { cassandra: withClimb(sheetOf(CASS_IMG), CLIMB.cassandra), mingau: withClimb(sheetOf(MING_IMG), CLIMB.mingau) };
+/** art/<cat>-attack.png (tools/attack_art.py): the paw swipe, 2 frames (wind-up, swipe) of AW × AH facing right, hind
+ *  feet on row AH-3. Played wind-up → swipe → swipe → wind-up over SIDE.ATTACK_T; ATK_PX: the body's x in the frame */
+const ATTACK = { cassandra: await pixels('art/cassandra-attack.png'), mingau: await pixels('art/mingau-attack.png') };
+const ATK_PX = 34;
+const withAttack = (S, im) => {
+  const AW = im.width / 2, AH = im.height;
+  const runs = (f, flip) => {
+    const out = [], d = im.data;
+    const at = (x, y) => { const sx = flip ? AW - 1 - x : x, i = (y * im.width + f * AW + sx) * 4; return d[i + 3] < 128 ? -1 : (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; };
+    for (let y = 0; y < AH; y++) for (let x = 0; x < AW;) { const c = at(x, y); if (c < 0) { x++; continue; } let n = 1; while (x + n < AW && at(x + n, y) === c) n++; out.push(x, y, n, c); x += n; }
+    return Int32Array.from(out);
+  };
+  S.attack_right = [0, 1, 1, 0].map((f) => runs(f, false)); S.attack_left = [0, 1, 1, 0].map((f) => runs(f, true));
+  S.attackSize = [AW, AH];
+  return S;
+};
+const SHEETS = { cassandra: withAttack(withClimb(sheetOf(CASS_IMG), CLIMB.cassandra), ATTACK.cassandra), mingau: withAttack(withClimb(sheetOf(MING_IMG), CLIMB.mingau), ATTACK.mingau) };
 /** the collectible fish (art/fish/fish.png, tools/fish_art.py: drawn by fal after the cats' sheet): its runs at 1:1,
  *  and its size. Drawn centred on (x, y - 9), bobbing. The yard (main.js) draws the same fish. */
 export const FISH_SPRITE = await (async () => {
@@ -97,12 +113,16 @@ function framesOf(sheet, a, moving) {
     case 'jump': case 'fall': { const f = sheet[`jump_${sd}`]; return [a.state === 'jump' ? f.slice(1, 4) : f.slice(4, 7), 10]; }
     case 'climb': { const fr = sheet[a.climb < 0 ? 'climb_left' : 'climb_right']; return moving ? [fr, 8] : [fr.slice(0, 1), 1]; }
     case 'ladder': { const fr = sheet[a.side < 0 ? 'climb_left' : 'climb_right']; return moving ? [fr, 9] : [fr.slice(0, 1), 1]; }   // paws on the rungs
+    case 'attack': return [sheet[`attack_${sd}`], 4 / SIDE.ATTACK_T];             // one pass per swipe
     case 'sit': return [sheet.sit, 4];
     case 'sleep': return [sheet.sleep, 3];
     default: return [sheet[`idle_${sd}`], 4];
   }
 }
 const S_CAT = makeStyle({ z: Z.HERO, occ: OCC_CAST, emis: 0 }), S_FISH = makeStyle({ z: Z.HERO + 0.02, occ: OCC_CAST, emis: 45 });   // a faint glow: they read in the dark wood and alley
+/** THE WAY HOME, the same in every level (and over the yard's doors): a glowing arrow bobbing over the goal, a warm light */
+const S_MARK = makeStyle({ z: 0.3, occ: 0, emis: 160 });
+const ARROW = ['.#####.', '.#####.', '#######', '.#####.', '..###..', '...#...'];
 const S_SPARK = makeStyle({ z: 0.32, occ: 0, emis: 120 }), S_DUST = makeStyle({ z: Z.HERO + 0.03, occ: 0, emis: 0 });
 /** the enemies' walk cycles (art/enemies/<kind>.png: 4 frames side by side, facing right, feet on the bottom row) */
 const ENEMY_ART = {};
@@ -124,7 +144,8 @@ export const drawRuns = (b, runs, x, y, k = 1) => { for (let i = 0; i < runs.len
  * A side-view level scene.
  * @param {any} app
  * @param {any} data   { hero: 'cassandra' | 'mingau', sfx, onExit(got) } from the yard
- * @param {{ id: string, map: any, bake: () => any, env: any, exitText: string, extra?: (b: any, level: any, cam: any, r: any) => void }} L
+ * @param {{ id: string, map: any, bake: () => any, env: any, exitText: string, goal: number[], extra?: (b: any, level: any, cam: any, r: any) => void }} L
+ *   goal: [x, y] — the top middle of the way home's picture (the burrow door, the vending machine, …): the arrow's place
  */
 export function sideScene(app, data, L) {
   const M = L.map, { W, H } = M;
@@ -153,7 +174,8 @@ export function sideScene(app, data, L) {
     // a PIT: no ground at all below the next step (a drop to ground further down is walked off, not jumped)
     const ground = (x, y) => y >= 0 && y < H && x >= 0 && x < W && M.solid[Math.floor(y / M.CELL) * GW + Math.floor(x / M.CELL)] > 0;
     let pit = h.grounded; for (let d = 2; pit && d < 220; d += 4) if (ground(h.x + 26, h.y + d)) pit = false;
-    const foe = level.enemies.some((e) => e.alive && e.x - h.x > 26 && e.x - h.x < 60 && Math.abs(e.y - h.y) < 12);   // stomp it
+    const foe = level.enemies.some((e) => e.alive && e.x - h.x > 46 && e.x - h.x < 60 && Math.abs(e.y - h.y) < 12);   // stomp it
+    if (level.enemies.some((e) => e.alive && e.x - h.x > 10 && e.x - h.x <= 46 && Math.abs(e.y - h.y) < 12)) inp.attackPressed = true;   // or swat it
     if (h.grounded && wall && wallH >= SIDE.MIN_CLIMB_HEIGHT) inp.up = true;
     else if (h.grounded && (pit || foe || wall)) inp.jumpPressed = true;
     return inp;
@@ -163,7 +185,7 @@ export function sideScene(app, data, L) {
     enter() { app.setLayers(L.bake()); app.renderer.setEnvironment(L.env); showHud(); },
     update(/** @type {number} */ dt) {
       const I = app.input;
-      const inp = demo ? (route ? route() : pilot()) : { x: I.axisX(), up: I.down('up'), down: I.down('down'), jumpPressed: I.pressed('jump'), jumpHeld: I.down('jump'), run: I.down('run') };
+      const inp = demo ? (route ? route() : pilot()) : { x: I.axisX(), up: I.down('up'), down: I.down('down'), jumpPressed: I.pressed('jump'), jumpHeld: I.down('jump'), run: I.down('run'), attackPressed: I.pressed('attack') };
       const got = level.got, at = level.atExit;
       level.step(dt, inp);
       if (level.got !== got || level.atExit !== at) showHud();
@@ -191,22 +213,30 @@ export function sideScene(app, data, L) {
         const N = SHEETS[name].climbSize;
         // on a ladder: the same frames, paws on the rungs a little past the ladder's middle (the ladder is drawn behind)
         const wallX = a.state === 'climb' ? 10 : 6, side = a.state === 'climb' ? a.climb : a.side, hang = a.state === 'climb' || a.state === 'ladder';
-        const ox = hang ? (side > 0 ? wallX - (N - 4) : -wallX - 3) : -PX, oy = hang ? -(N - 3) + 2 : -PY;
+        const [AW, AH] = SHEETS[name].attackSize, atk = a.state === 'attack';
+        const ox = hang ? (side > 0 ? wallX - (N - 4) : -wallX - 3) : atk ? (a.side > 0 ? -ATK_PX : -(AW - 1 - ATK_PX)) : -PX;
+        const oy = hang ? -(N - 3) + 2 : atk ? -(AH - 3) + 1 : -PY;
         if (a === level.hero && level.hero.hurtT > 0 && Math.floor(level.hero.hurtT * 12) % 2) continue;   // blinking: safe for a moment
         drawRuns(b, f, Math.round(a.x + ox), Math.round(a.y + oy));
       }
       // the enemies: walking (4 frames), or squashed flat for a moment after a stomp
       for (const e of level.enemies) {
         const A = ENEMY_ART[e.kind]; if (!A) continue;
-        if (!e.alive && e.deadT > 0.6) continue;
+        if (!e.alive && e.deadT > (e.fly ? 1.2 : 0.6)) continue;
         b.styleZ(S_CAT, zToByte(Z.HERO + 0.015));
         const fr = (e.dir < 0 ? A.left : A.right)[e.alive ? Math.floor(e.t * 8) % 4 : 0], x0 = Math.round(e.x - A.fw / 2), y0 = Math.round(e.y - A.fh + 1);
         if (e.alive) drawRuns(b, fr, x0, y0);
+        else if (e.fly) { for (let i = 0; i < fr.length; i += 4) b.rect(x0 + fr[i], y0 + A.fh - 1 - fr[i + 1], fr[i + 2], 1, fr[i + 3]); }   // swatted: tumbling away, upside down
         else for (let i = 0; i < fr.length; i += 4) if (fr[i + 1] % 3 === 0) b.rect(x0 + fr[i], y0 + A.fh - Math.ceil((A.fh - fr[i + 1]) / 3), fr[i + 2], 1, fr[i + 3]);   // a third as tall
       }
       // dust from feet: take-offs, landings, wall kicks
       b.style(S_DUST);
       for (const d of level.dust) b.rect(Math.round(d.x), Math.round(d.y), d.t < d.life * 0.5 ? 2 : 1, d.t < d.life * 0.5 ? 2 : 1, d.t < d.life * 0.4 ? 0xe8dcc4 : 0xb8ab94);
+      // the way home: the arrow over the goal
+      const [gx, gy] = L.goal, ay = gy - 22 + Math.round(Math.sin(level.t * 3) * 3);
+      b.style(S_MARK);
+      ARROW.forEach((row, y) => [...row].forEach((c, x) => c === '#' && b.rect(gx - 7 + x * 2, ay + y * 2, 2, 2, y > 3 ? 0xffb84d : 0xffd27a)));
+      if (gx > cam.x - 100 && gx < cam.x + VW + 100) r?.addLight?.({ x: gx, y: gy + 10, color: [1, 0.82, 0.5], intensity: 0.6 + 0.15 * Math.sin(level.t * 2), radius: 70, kind: 'point', soft: true, gi: 0.3, name: 'goal' });
       L.extra?.(b, level, cam, r);
       b.style(S_SPARK);
       for (const s of level.sparks) b.rect(Math.round(s.x), Math.round(s.y), 2, 2, s.t < 0.3 ? 0xfff3b0 : 0xffc96b);

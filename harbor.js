@@ -126,4 +126,5 @@ function harborLife(b, level, cam, r) {
  * The harbour scene. data: { hero: 'cassandra' | 'mingau', sfx, onExit(got) }.
  * @param {any} app @param {any} data
  */
-export const harborScene = (app, data) => sideScene(app, data, { id: 'harbor', map: HARBOR, bake, env: ENV, exitText: '↑ / E  barco cheio de peixe! voltar para casa', extra: harborLife });
+export const harborScene = (app, data) => sideScene(app, data, { id: 'harbor', map: HARBOR, bake, env: ENV, exitText: '↑ / E  barco cheio de peixe! voltar para casa',
+  goal: [boat.x - 14 + (ART.boat.width >> 1), boat.y - 74], extra: harborLife });

@@ -74,7 +74,7 @@ const stages = [
       }
     }
     // the clutter along the street (behind the cats): plants, cans, a heap of bricks
-    for (const [n, x] of [['plant', 60], ['can', 200], ['bricks', 520], ['plant', 760], ['can', 1150], ['plant', 1700], ['bricks', 1940], ['plant', 2200], ['can', 2420], ['plant', 2840], ['can', 3120]]) {
+    for (const [n, x] of [['plant', 60], ['can', 200], ['bricks', 520], ['plant', 760], ['can', 1150], ['plant', 1700], ['bricks', 1940], ['plant', 2200], ['can', 2420], ['plant', 2830], ['bricks', 2990], ['can', 3570], ['plant', 3740], ['bricks', 3880], ['can', 4100]]) {
       const im = ART[n]; paint(pb, im, x, G - im.height + 3, { z: back, occ: 0 });
     }
     // the goal: the vending machine, its aquarium and sign glowing
@@ -126,4 +126,5 @@ function neonLights(b, level, cam, r) {
  * The alley scene. data: { hero: 'cassandra' | 'mingau', sfx, onExit(got) }.
  * @param {any} app @param {any} data
  */
-export const alleyScene = (app, data) => sideScene(app, data, { id: 'alley', map: ALLEY, bake, env: ENV, exitText: '↑ / E  peixe! voltar para casa', extra: neonLights });
+export const alleyScene = (app, data) => sideScene(app, data, { id: 'alley', map: ALLEY, bake, env: ENV, exitText: '↑ / E  peixe! voltar para casa',
+  goal: [VX + (ART.vending.width >> 1), VY - ART.vending.height + 2], extra: neonLights });

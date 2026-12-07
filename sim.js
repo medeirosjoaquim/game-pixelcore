@@ -25,6 +25,7 @@ export class Sfx {
   }
   jump() { this.note(300, 620, 0.14, 'square', 0.05); }
   land() { this.note(220, 140, 0.08, 'triangle', 0.05); }
+  swipe() { this.note(1300, 420, 0.07, 'sawtooth', 0.025); this.note(700, 260, 0.06, 'triangle', 0.04, 0.02); }   // a paw swish
   collect() { this.note(740, 740, 0.07, 'sine', 0.09); this.note(1108, 1108, 0.1, 'sine', 0.09, 0.07); }
   fanfare() { [523, 659, 784, 1046].forEach((f, i) => this.note(f, f, 0.16, 'square', 0.07, i * 0.12)); }
 }
@@ -258,13 +259,16 @@ export function createWorld(G) {
       if (hero.physics(dt, input.jumpHeld)) SFX.land();
       hero.rest(dt, 5, 12);
       // --- the buddy: trails the hero, steps aside round what blocks it, hops now and then, sits, dozes
-      const tx = hero.x + (hero.side === 'left' ? 34 : -34), ty = hero.y + 6;
+      const tx = hero.x + (hero.side === 'left' ? 46 : -46), ty = hero.y + 6;   // its place: a cat's width behind
       const dx = tx - buddy.x, dy = ty - buddy.y, d = Math.hypot(dx, dy);
       let bx = 0, by = 0;
       if (d > 26) {
         const sp = Math.min(COMP_SPEED, d * 2.2), v = d < 48 ? { x: dx / d, y: dy / d } : buddyPlan(buddy.x, buddy.y, tx, ty, dt) ?? { x: dx / d, y: dy / d };
         bx = v.x * sp; by = v.y * sp;
       }
+      // never on top of the hero (both cats always seen): walked into, the buddy steps out of the way
+      const hx = buddy.x - hero.x, hy = (buddy.y - hero.y) * 1.6, hd = Math.hypot(hx, hy);
+      if (hd < 46) { const k = COMP_SPEED / Math.max(1, hd); bx = (hd > 1 ? hx : (hero.side === 'left' ? 1 : -1)) * k; by = (hd > 1 ? hy / 1.6 : 0) * k; }
       const bwall = buddy.move(dt, bx, by);
       buddy.blockedT = bwall && d > 26 ? buddy.blockedT + dt : 0;
       if (d > 300 && bwall) buddy.jump(true);

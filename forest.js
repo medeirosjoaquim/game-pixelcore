@@ -143,4 +143,5 @@ function fireflies(b, level, cam) {
  * The forest scene. data: { hero: 'cassandra' | 'mingau', sfx, onExit(got) }.
  * @param {any} app @param {any} data
  */
-export const forestScene = (app, data) => sideScene(app, data, { id: 'forest', map: FOREST, bake, env: ENV, exitText: '↑ / E  voltar para casa', extra: fireflies });
+export const forestScene = (app, data) => sideScene(app, data, { id: 'forest', map: FOREST, bake, env: ENV, exitText: '↑ / E  voltar para casa',
+  goal: [FOREST.burrow[0] + (ART.burrow.width >> 1), FOREST.burrow[1] - ART.burrow.height + 6], extra: fireflies });
