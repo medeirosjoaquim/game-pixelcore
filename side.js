@@ -15,10 +15,13 @@
 //   jump         an instant impulse; weak gravity while rising with jump held (≤ MAX_HOLD s), strong once released
 //                or falling; a terminal speed; a bonus on the run; coyote time and a jump buffer (forgiving)
 //   corners      a jump that clips a ceiling corner by ≤ 4 px slides round it; a run that meets a 1–4 px lip hops it
-//   CLIMB        push into a wall in the air (or press ↑ at a wall on the ground) to grab it; ↑ / ↓ climb, ↔ away lets
+//   CLIMB        push into a tall wall in the air (or press ↑ at it on the ground) to grab it; ↑ / ↓ climb, ↔ away lets
 //                go, jump kicks off the wall (a wall jump). At the top the cat PULLS UP onto the ledge by itself.
 //   falling off  a pit sends the cat back to the last safe ground it stood on
 //   ONE-WAY      cells marked 2 in the grid: jump up through them, land on top; ↓ + jump drops through
+//   LADDERS      cells marked 3 (4 = its top rung: a ladder you can also stand on, like a one-way). ↑ in front of a
+//                ladder (on the ground or in mid-air) grabs it, ↓ on its top climbs down onto it; on it ↑ / ↓ climb,
+//                no gravity, centred on it; at the top the cat steps off onto the top rung; jump hops off (← / → aim it)
 //   wall jump    jump while touching a wall in the air (or up to WALL_GRACE s after leaving it) kicks off it, as in
 //                Micro Mages (../rea/micromages/measure/PHYSICS.md) — no need to grab it first
 //   landings     a long fall at terminal speed lands HARD: a small bounce, dust, a screen shake (Micro Mages' hard
@@ -35,7 +38,8 @@ export const SIDE = {
   SPRINT: 250, SPRINT_ACCEL: 260, SPRINT_RAMP: 0.45, SKID: 700,
   JUMP_V: 330, JUMP_V_RUN: 50, GRAVITY_HOLD: 750, GRAVITY_FALL: 1300, MAX_FALL: 475, MAX_HOLD: 0.4,
   COYOTE: 0.08, BUFFER: 0.12,
-  CLIMB_UP: 80, CLIMB_DOWN: 120, WALL_JUMP_X: 190, WALL_JUMP_LOCK: 0.16, WALL_GRACE: 0.06,
+  MIN_CLIMB_HEIGHT: 64,             // exposed vertical face in px; low obstacles are hops
+  CLIMB_UP: 80, CLIMB_DOWN: 120, LADDER_UP: 95, LADDER_DOWN: 150, WALL_JUMP_X: 190, WALL_JUMP_LOCK: 0.16, WALL_GRACE: 0.06,
   HARD_FALL: 0.32, HARD_BOUNCE: 150, CEIL_BUMP: 40, DROP: 0.22,
   STOMP_V: 300, ENEMY_RUN: 34, HURT_KICK_X: 170, HURT_KICK_Y: 220, HURT_SAFE: 1.3,
   BUDDY_LAG: 30,                    // ticks the buddy trails the hero
@@ -61,8 +65,17 @@ export function createSideLevel(L, sfx = {}) {
   const onewayAt = (x, y) => {
     if (y < 0 || y % CELL !== 0) return false;
     const cy = y / CELL; if (cy >= GH) return false;
-    for (let cx = Math.max(0, Math.floor((x - (S.BODY_W >> 1)) / CELL)); cx <= Math.min(GW - 1, Math.floor((x + (S.BODY_W >> 1) - 1) / CELL)); cx++) if (solid[cy * GW + cx] === 2) return true;
+    for (let cx = Math.max(0, Math.floor((x - (S.BODY_W >> 1)) / CELL)); cx <= Math.min(GW - 1, Math.floor((x + (S.BODY_W >> 1) - 1) / CELL)); cx++) if (solid[cy * GW + cx] === 2 || solid[cy * GW + cx] === 4) return true;
     return false;
+  };
+  /** the centre x of the ladder at the point (x, y), or null: a ladder is a run of 3 / 4 cells in one row */
+  const ladderAt = (x, y) => {
+    const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+    if (cx < 0 || cy < 0 || cx >= GW || cy >= GH) return null;
+    const isL = (c) => c >= 0 && c < GW && (solid[cy * GW + c] === 3 || solid[cy * GW + c] === 4);
+    if (!isL(cx)) return null;
+    let a = cx, b = cx; while (isL(a - 1)) a--; while (isL(b + 1)) b++;
+    return ((a + b + 1) * CELL) / 2;
   };
   /** is anything (solid, or a one-way top) under these feet? */
   const standing = (x, y) => boxHit(x, y + 1) || (hero.dropT <= 0 && onewayAt(x, y));
@@ -74,7 +87,7 @@ export function createSideLevel(L, sfx = {}) {
     x: L.start[0], y: L.start[1], rx: 0, ry: 0, vx: 0, vy: 0, side: 1,
     state: 'idle', grounded: true, climb: 0,                      // climb: the wall's side (-1 left, +1 right), 0 = not
     coyote: 0, buffer: 0, holdT: 0, lock: 0, idleT: 0, poseT: 0, safe: [L.start[0], L.start[1]],
-    dropT: 0, wallT: 0, wallSide: 0, fallT: 0, hurtT: 0, runT: 0, skid: false, airTop: S.RUN,
+    ladder: 0, dropT: 0, wallT: 0, wallSide: 0, fallT: 0, hurtT: 0, runT: 0, skid: false, airTop: S.RUN,
   };
   const level = {
     hero, fish: L.fish.map(([x, y], i) => ({ x, y, t: (i * 0.37) % 2, got: false })),
@@ -123,8 +136,26 @@ export function createSideLevel(L, sfx = {}) {
     return false;
   };
   const sideHit = (side, dy) => terrain(hero.x + side - hw, hero.y - dy - S.BODY_H, S.BODY_W, S.BODY_H);
-  /** a climbable wall right beside the body on that side, over most of its height */
+  /** wall contact for a kick-off, with at least 7 px of clearance from the feet to the lip */
   const wallAt = (side) => sideHit(side, 0) && sideHit(side, 6);
+
+  const minClimbRows = Math.ceil(S.MIN_CLIMB_HEIGHT / CELL);
+  /** Count exposed cells above and below contact, so a tall wall can be caught near its lip. */
+  const canClimb = (side) => {
+    const cx = Math.floor((hero.x + (side > 0 ? hw : -hw - 1)) / CELL);
+    if (cx < 0 || cx >= GW || cx - side < 0 || cx - side >= GW) return false;
+    const exposed = (row) => row >= 0 && row < GH && solid[row * GW + cx] === 1 && solid[row * GW + cx - side] !== 1;
+    const last = Math.min(GH - 1, Math.floor((hero.y - 7) / CELL));
+    for (let row = Math.max(0, Math.floor((hero.y - S.BODY_H) / CELL)); row <= last; row++) {
+      if (!exposed(row)) continue;
+      let top = row, bottom = row;
+      while (bottom - top + 1 < minClimbRows && exposed(top - 1)) top--;
+      while (bottom - top + 1 < minClimbRows && exposed(bottom + 1)) bottom++;
+      if (bottom - top + 1 >= minClimbRows) return true;
+      row = bottom;
+    }
+    return false;
+  };
 
   level.step = (dt, inp) => {
     level.t += dt; hero.poseT += dt; level.buddy.poseT += dt;
@@ -136,6 +167,34 @@ export function createSideLevel(L, sfx = {}) {
     // ↓ + jump on a one-way top: drop through it
     if (hero.grounded && inp.down && hero.buffer > 0 && !boxHit(hero.x, hero.y + 1) && onewayAt(hero.x, hero.y)) { hero.dropT = S.DROP; hero.buffer = 0; hero.grounded = false; hero.coyote = 0; hero.y += 1; }
 
+    // ---- a LADDER: ↑ in front of one grabs it (also in the air), ↓ on its top climbs down onto it
+    if (!hero.ladder && !hero.climb && hero.lock <= 0 && hero.hurtT < S.HURT_SAFE - 0.3) {
+      const mid = inp.up ? ladderAt(hero.x, hero.y - 14) ?? ladderAt(hero.x, hero.y - 2) : null;
+      const below = !mid && inp.down && !inp.jumpPressed && hero.grounded ? ladderAt(hero.x, hero.y + 2) : null;
+      const lx = mid ?? below;
+      if (lx !== null && !boxHit(lx, hero.y + (below ? 1 : 0))) {
+        hero.ladder = 1; hero.x = lx; hero.rx = 0; hero.vx = 0; hero.vy = 0; hero.grounded = false; hero.coyote = 0;
+        if (below) { hero.y += 1; hero.dropT = 0.1; }
+        setState('ladder'); sfx.climb?.();
+      }
+    }
+    if (hero.ladder) {
+      if (hero.buffer > 0) {                                      // hop off (← / → aim it)
+        hero.buffer = 0; hero.ladder = 0; hero.vy = -S.JUMP_V * 0.8; hero.vx = ix * S.RUN; hero.airTop = S.RUN; hero.holdT = 0;
+        if (ix) hero.side = ix; setState('jump'); sfx.jump?.(); level.events.push('ladderjump');
+      } else {
+        const vy = inp.up ? -S.LADDER_UP : inp.down ? S.LADDER_DOWN : 0;
+        hero.vy = vy; hero.vx = 0; if (ix) hero.side = ix;
+        if (vy > 0) hero.dropT = Math.max(hero.dropT, 0.05);       // down through the top rung's one-way
+        const met = moveY(vy * dt);
+        if (vy > 0 && met > 0) { hero.ladder = 0; hero.grounded = true; setState('idle'); }          // reached the floor
+        else if (vy < 0 && ladderAt(hero.x, hero.y - 1) === null) {                                  // past the top: step off
+          hero.y = Math.ceil(hero.y / CELL) * CELL; hero.ry = 0; hero.ladder = 0; hero.vy = 0;
+          hero.grounded = standing(hero.x, hero.y); setState('idle');
+        } else if (vy > 0 && ladderAt(hero.x, hero.y - 4) === null) { hero.ladder = 0; setState('fall'); }   // off its foot
+        else setState('ladder');
+      }
+    }
     if (hero.climb) {
       // ---- on a wall: no gravity, ↑ / ↓ along it
       const side = hero.climb;
@@ -148,7 +207,7 @@ export function createSideLevel(L, sfx = {}) {
         hero.vy = vy; hero.vx = 0;
         const met = moveY(vy * dt);
         if (inp.down && met > 0) { hero.climb = 0; hero.grounded = true; setState('idle'); }     // reached the ground
-        else if (!wallAt(side)) {
+        else if (!canClimb(side)) {
           // the wall ended above: PULL UP onto the ledge — the lowest place beside the wall the body fits
           for (let up = 0; up <= S.BODY_H + 6; up++) {
             const nx = hero.x + side * (hw + 6), ny = hero.y - up;           // well onto the ledge, not on its lip
@@ -160,7 +219,7 @@ export function createSideLevel(L, sfx = {}) {
         } else setState('climb');
       }
     }
-    if (!hero.climb) {
+    if (!hero.climb && !hero.ladder) {
       // ---- run
       // RUN held on the ground while moving builds the run meter (runT); its top speed opens up as it fills
       const sprinting = !!inp.run && ix !== 0;
@@ -215,7 +274,7 @@ export function createSideLevel(L, sfx = {}) {
       if (!hero.grounded && (wallAt(1) || wallAt(-1))) { hero.wallT = S.WALL_GRACE; hero.wallSide = wallAt(1) ? 1 : -1; } else hero.wallT = Math.max(0, hero.wallT - dt);
       // ---- grab a wall: pushing into it in the air, or ↑ at it on the ground
       const side = ix || hero.side;
-      if (hero.lock <= 0 && wallAt(side) && ((!hero.grounded && ix === side) || (inp.up && (ix === side || !ix)))) {
+      if (hero.lock <= 0 && ((!hero.grounded && ix === side) || (inp.up && (ix === side || !ix))) && canClimb(side)) {
         hero.climb = side; hero.side = side; hero.vx = 0; hero.vy = 0; hero.grounded = false; setState('climb'); sfx.climb?.();
       } else if (hero.grounded) {
         setState(Math.abs(hero.vx) > 12 ? 'run' : hero.state === 'sit' || hero.state === 'sleep' ? hero.state : 'idle');
@@ -228,7 +287,7 @@ export function createSideLevel(L, sfx = {}) {
       if (hero.idleT > 12) setState('sleep'); else if (hero.idleT > 5) setState('sit');
     } else hero.idleT = 0;
     // ---- a pit: back to safe ground
-    if (hero.y > H + 40) { hero.x = hero.safe[0]; hero.y = hero.safe[1]; hero.vx = hero.vy = 0; hero.climb = 0; level.falls++; sfx.fall?.(); }
+    if (hero.y > H + 40) { hero.x = hero.safe[0]; hero.y = hero.safe[1]; hero.vx = hero.vy = 0; hero.climb = 0; hero.ladder = 0; level.falls++; sfx.fall?.(); }
     // ---- fish
     for (const f of level.fish) {
       f.t += dt;
@@ -250,7 +309,7 @@ export function createSideLevel(L, sfx = {}) {
           e.alive = false; e.deadT = 0; level.stomps++; hero.vy = -S.STOMP_V; hero.holdT = 0; hero.y = top;
           hero.grounded = false; setState('jump'); sfx.collect?.(); level.events.push('stomp'); level.shake = 2;
           for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; level.sparks.push({ x: e.x, y: e.y - 8, vx: Math.cos(a) * 80, vy: Math.sin(a) * 60 - 20, t: 0 }); }
-        } else if (hero.hurtT <= 0 && !hero.climb) {                         // touched from the side: knocked back
+        } else if (hero.hurtT <= 0 && !hero.climb && !hero.ladder) {                         // touched from the side: knocked back
           const away = Math.sign(dx) || -e.dir;
           hero.vx = away * S.HURT_KICK_X; hero.airTop = S.HURT_KICK_X; hero.vy = -S.HURT_KICK_Y; hero.lock = 0.3; hero.hurtT = S.HURT_SAFE; hero.grounded = false;
           level.hurts++; level.shake = 3; level.events.push('hurt'); sfx.fall?.(); setState('jump');
@@ -265,7 +324,7 @@ export function createSideLevel(L, sfx = {}) {
     const [ex, ey, ew, eh] = L.exit;
     level.atExit = hero.x > ex && hero.x < ex + ew && hero.y > ey && hero.y <= ey + eh && hero.grounded;
     // ---- the buddy retraces the hero
-    level.trail.push({ x: hero.x, y: hero.y, state: hero.state, side: hero.side, climb: hero.climb });
+    level.trail.push({ x: hero.x, y: hero.y, state: hero.state, side: hero.side, climb: hero.climb, ladder: hero.ladder });
     if (level.trail.length > S.BUDDY_LAG) {
       const p = level.trail.shift();
       const b = level.buddy;

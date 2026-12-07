@@ -24,6 +24,7 @@ import { createWorld, Sfx, GOAL } from './sim.js';
 import { forestScene } from './forest.js';
 import { alleyScene } from './alley.js';
 import { harborScene } from './harbor.js';
+import { createMusic } from './music.js';
 import { FOREST } from './forest-map.js';
 import { ALLEY } from './alley-map.js';
 import { HARBOR } from './harbor-map.js';
@@ -77,6 +78,13 @@ const PERSIST = { picked: /** @type {string | null} */ (null), sim: /** @type {a
 /** fish in each level (the door labels: best haul / this) */
 const LEVEL_FISH = { forest: FOREST.fish.length, alley: ALLEY.fish.length, harbor: HARBOR.fish.length };
 const SFX = new Sfx();
+/** the soundtrack: Evergreen, NES arrangement (music/evergreen.mid) on 2A03-style voices, looping; starts on the first gesture */
+const MUSIC = createMusic(SFX, 'music/evergreen.mid', { volume: 0.3, voice: 'nes' });
+const startAudio = () => { SFX.ensure(); MUSIC.start(); };
+const toggleMute = () => {
+  SFX.muted = !SFX.muted; MUSIC.setMuted(SFX.muted);
+  const el = document.getElementById('mute'); if (el) el.textContent = SFX.muted ? 'som: não (M)' : 'som: sim (M)';
+};
 const createSim = (seed, name) => WORLD.createSim(seed, name, SFX);
 /** the runs of a cat's current frame */
 const catFrame = (c) => { const n = c.anim(); return SHEETS[c.name][n].frames[c.frameIndex(ATLAS.animations[n])]; };
@@ -220,7 +228,7 @@ const scene = (app, data) => {
     hud.score.textContent = `${sim.score} / ${GOAL}`; hud.win.hidden = !sim.won;
     hud.mute.textContent = SFX.muted ? 'som: não (M)' : 'som: sim (M)';
   };
-  const begin = (name) => { picked = PERSIST.picked = name; sim = PERSIST.sim = createSim(app.seed, name); SFX.ensure(); showHud(); };
+  const begin = (name) => { picked = PERSIST.picked = name; sim = PERSIST.sim = createSim(app.seed, name); startAudio(); showHud(); };
   /** through a gate: to its level (and back to that gate after it) */
   const toLevel = (id) => {
     hud.prompt.hidden = true; hideDoorTags();
@@ -242,8 +250,7 @@ const scene = (app, data) => {
         sim.step(dt, NONE);                                          // the yard lives behind the title
         return;
       }
-      if (I.pressed('mute')) { SFX.muted = !SFX.muted; showHud(); }
-      hud.prompt.hidden = !sim.atGate; if (sim.atGate) hud.prompt.textContent = GATE_TEXT[sim.atGate] ?? '↑ / E';
+            hud.prompt.hidden = !sim.atGate; if (sim.atGate) hud.prompt.textContent = GATE_TEXT[sim.atGate] ?? '↑ / E';
       if (sim.atGate && (I.pressed('up') || I.pressed('interact'))) { toLevel(sim.atGate); return; }
       if ((I.pressed('again') || (demo && sim.wonT > 5)) && sim.won) begin(/** @type {string} */ (picked));
       let inp;
@@ -346,6 +353,8 @@ if (px) px.lights = () => [];
 // the diorama exporter reads the baked layers and their per-px maps (object, foot, kind)
 /** @type {any} */ (globalThis).__yard = { BAKED, MAPS, GROUND_ONLY };
 /** @type {any} */ (globalThis).__game = PERSIST;            // debug: the state kept between scenes
+/** @type {any} */ (globalThis).__music = MUSIC;            // debug: the soundtrack player
 app.start();
 canvas.focus();
-addEventListener('pointerdown', () => SFX.ensure());
+addEventListener('pointerdown', startAudio);
+addEventListener('keydown', (e) => { startAudio(); if (e.code === 'KeyM' && !e.repeat) toggleMute(); });   // M: sound + music, in every scene

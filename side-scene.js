@@ -5,7 +5,7 @@
 // and anything extra it draws per frame (fireflies, neon flicker …) and calls sideScene().
 import { makeStyle, zToByte, OCC_CAST, Z } from './engine/pixelcore.js';
 import { ATLAS, CASS_IMG, MING_IMG } from './yard.js';
-import { createSideLevel } from './side.js';
+import { createSideLevel, SIDE } from './side.js';
 
 export const VW = 640, VH = 360;
 
@@ -149,8 +149,8 @@ export function sideScene(app, data, L) {
     const ground = (x, y) => y >= 0 && y < H && x >= 0 && x < W && M.solid[Math.floor(y / M.CELL) * GW + Math.floor(x / M.CELL)] > 0;
     let pit = h.grounded; for (let d = 2; pit && d < 220; d += 4) if (ground(h.x + 26, h.y + d)) pit = false;
     const foe = level.enemies.some((e) => e.alive && e.x - h.x > 26 && e.x - h.x < 60 && Math.abs(e.y - h.y) < 12);   // stomp it
-    if (h.grounded && wall && wallH > 60) inp.up = true;
-    else if (h.grounded && (pit || foe || (wall && wallH <= 60))) inp.jumpPressed = true;
+    if (h.grounded && wall && wallH >= SIDE.MIN_CLIMB_HEIGHT) inp.up = true;
+    else if (h.grounded && (pit || foe || wall)) inp.jumpPressed = true;
     return inp;
   };
   return {
