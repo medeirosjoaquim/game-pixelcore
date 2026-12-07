@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cassandra &amp; Mingau — uma tarde no quintal</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #20302b; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; outline: none; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #err { position: fixed; left: 8px; bottom: 8px; color: #e66; font: 12px/1.4 monospace; white-space: pre-wrap; }
+  .hud { position: fixed; font: bold 20px/1.2 ui-monospace, 'Courier New', monospace; color: #fff6e2;
+    text-shadow: 2px 0 #3a2e2e, -2px 0 #3a2e2e, 0 2px #3a2e2e, 0 -2px #3a2e2e; pointer-events: none; }
+  #score { left: 18px; top: 14px; } #score::before { content: '🐟 '; }
+  #mute { right: 18px; bottom: 14px; font-size: 14px; }   /* bottom: the door labels sit along the top */
+  #prompt { left: 50%; bottom: 40px; transform: translateX(-50%); font-size: 18px; }
+  .door-tag.off { background: rgba(120, 60, 20, 0.8); outline: 1px solid #ffd27a; }
+  .door-tag { font-size: 13px; transform: translate(-50%, -100%); white-space: nowrap; background: rgba(40, 24, 14, 0.62); padding: 2px 7px; border-radius: 5px; pointer-events: none; }
+  .card { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  .card > div { background: #fff6e2ee; color: #3a2e2e; border: 4px solid #3a2e2e; box-shadow: 6px 6px 0 #3a2e2e66;
+    padding: 22px 34px; text-align: center; font: bold 18px/1.5 ui-monospace, 'Courier New', monospace; }
+  .card h1 { margin: 0 0 6px; font-size: 30px; } .card p { margin: 6px 0; }
+  .card kbd { background: #3a2e2e; color: #fff6e2; padding: 1px 8px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Cassandra e Mingau no quintal"></canvas>
+<div id="score" class="hud" hidden>0 / 10</div>
+<div id="mute" class="hud">som: sim (M)</div>
+<div id="prompt" class="hud" hidden></div>
+<div id="title" class="card"><div>
+  <h1>Cassandra &amp; Mingau</h1>
+  <p>uma tarde no quintal</p>
+  <p>escolha sua gata: <kbd>1</kbd> Cassandra &nbsp; <kbd>2</kbd> Mingau</p>
+  <p style="font-size:14px">andar <kbd>WASD</kbd>/setas · pular <kbd>espaço</kbd> (segure para ir mais alto) · som <kbd>M</kbd></p>
+</div></div>
+<div id="win" class="card" hidden><div>
+  <h1>10 peixes!</h1>
+  <p>que tarde boa no quintal.</p>
+  <p>de novo: <kbd>R</kbd></p>
+</div></div>
+<pre id="err"></pre>
+<script>
+  addEventListener('error', (e) => { document.getElementById('err').textContent = String(e.message || e); });
+  addEventListener('unhandledrejection', (e) => { document.getElementById('err').textContent = String(e.reason && e.reason.stack || e.reason); });
+</script>
+<script type="module" src="main.js"></script>
+</body>
+</html>

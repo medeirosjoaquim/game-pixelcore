@@ -1,0 +1,91 @@
+{
+  "frameSize": [
+    64,
+    64
+  ],
+  "columns": 8,
+  "rows": 12,
+  "origin": "top-left",
+  "pivot": [
+    32,
+    59
+  ],
+  "textures": {
+    "cassandra": "cassandra.png",
+    "mingau": "mingau.png"
+  },
+  "animations": {
+    "idle_left": {
+      "row": 0,
+      "frames": 4,
+      "fps": 4,
+      "loop": true
+    },
+    "idle_right": {
+      "row": 1,
+      "frames": 4,
+      "fps": 4,
+      "loop": true
+    },
+    "idle_front": {
+      "row": 2,
+      "frames": 4,
+      "fps": 4,
+      "loop": true
+    },
+    "idle_back": {
+      "row": 3,
+      "frames": 4,
+      "fps": 4,
+      "loop": true
+    },
+    "walk_left": {
+      "row": 4,
+      "frames": 8,
+      "fps": 10,
+      "loop": true
+    },
+    "walk_right": {
+      "row": 5,
+      "frames": 8,
+      "fps": 10,
+      "loop": true
+    },
+    "walk_front": {
+      "row": 6,
+      "frames": 8,
+      "fps": 10,
+      "loop": true
+    },
+    "walk_back": {
+      "row": 7,
+      "frames": 8,
+      "fps": 10,
+      "loop": true
+    },
+    "jump_left": {
+      "row": 8,
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    "jump_right": {
+      "row": 9,
+      "frames": 8,
+      "fps": 12,
+      "loop": false
+    },
+    "sit": {
+      "row": 10,
+      "frames": 4,
+      "fps": 3,
+      "loop": true
+    },
+    "sleep": {
+      "row": 11,
+      "frames": 4,
+      "fps": 2,
+      "loop": true
+    }
+  }
+}
