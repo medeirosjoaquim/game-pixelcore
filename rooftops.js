@@ -30,6 +30,20 @@ const TOP = { landing: 16, plank: 1, awning: 3, ac: 1, ledge: 17, line: 6, roof:
 /** tile an image up a column [y0, y1) at x (alternate copies not mirrored: bricks don't mirror up and down) */
 const tileY = (pb, im, x, y0, y1, o) => { for (let y = y1 - im.height; y > y0 - im.height; y -= im.height) paint(pb, im, x, y, { ...o, clip: [x, y0, x + im.width, y1] }); };
 
+const STEEL = [0x2c2f36, 0x4a4f5a, 0x6b717d];
+/** a scaffold plank's supports: a steel wall bracket under each end (a post down the wall, a strut up to the board, a
+ *  bolt plate) — so the plank reads as bolted to the building, like the fire escapes, not floating */
+function brackets(pb, s, z) {
+  pb.brush({ z, occ: OCC_CAST, emis: 0, nx: 0, ny: 0 });
+  const board = ART.plank.height - 2, top = s.y + board - 1;
+  for (const bx of [s.x + 14, s.x + s.w - 18]) {
+    for (let y = top; y < top + 22; y++) { pb.put(bx, y, STEEL[0]); pb.put(bx + 1, y, STEEL[2]); pb.put(bx + 2, y, STEEL[1]); pb.put(bx + 3, y, STEEL[0]); }   // the post
+    const dir = bx < s.x + s.w / 2 ? 1 : -1;                                // the strut leans in, under the board
+    for (let t = 0; t < 14; t++) { const x = bx + (dir > 0 ? 4 : -1) + dir * t, y = top + 20 - t; pb.put(x, y, STEEL[1]); pb.put(x, y + 1, STEEL[0]); }
+    for (let y = top + 18; y < top + 24; y++) for (let x = bx - 2; x < bx + 6; x++) pb.put(x, y, (x + y) % 5 ? STEEL[1] : STEEL[2]);   // the plate on the wall
+  }
+}
+
 const stages = [
   { name: 'sky', paint(ctx) { const pb = ctx.layers.sky; if (!pb) return; pb.brush({ z: 1, occ: 0, emis: 0, nx: 0, ny: 0 }); pb.rect(0, 0, pb.w, pb.h, SKY); } },
   { name: 'city', paint(ctx) {
@@ -65,7 +79,12 @@ const stages = [
       else if (k === 'quoin') tileY(pb, ART.quoin, s.x, s.y, s.y + s.h, { z: solidZ, occ: 255 });
       else if (k === 'chimney') paint(pb, ART.chimney, s.x + ((s.w - ART.chimney.width) >> 1), s.y + s.h - ART.chimney.height + 4, { z: solidZ, occ: 255 });
       else if (k === 'roof') tileX(pb, ART.roof, s.x, s.x + s.w, s.y - TOP.roof, { z: propZ, occ: OCC_CAST });
-      else if (k === 'landing' || k === 'plank') tileX(pb, ART[k], s.x, s.x + s.w, s.y - TOP[k], { z: propZ, occ: OCC_CAST });
+      else if (k === 'landing' || k === 'plank') {
+        // a plank in front of the stone columns it rests on (behind them, their shadows striped it), behind the cats
+        const z = k === 'plank' ? Z.SURFACE - 0.01 : propZ;
+        if (k === 'plank') brackets(pb, s, z + 0.002);
+        tileX(pb, ART[k], s.x, s.x + s.w, s.y - TOP[k], { z, occ: OCC_CAST });
+      }
       else if (k === 'line') paint(pb, ART.line, s.x + ((s.w - ART.line.width) >> 1), s.y - TOP.line, { z: propZ, occ: OCC_CAST });
       else if (ART[k] && TOP[k] !== undefined) paint(pb, ART[k], s.x + ((s.w - ART[k].width) >> 1), s.y - TOP[k], { z: propZ, occ: OCC_CAST });
     }
